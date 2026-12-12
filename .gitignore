@@ -1,0 +1,30 @@
+# Virtual environments
+venv/
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Raw, interim, and cached feature datasets
+data/raw/
+data/interim/
+data/processed/
+
+# Trained model artifacts
+models/
+
+# Generated reports and plots
+reports/results/
+reports/figures/
+reports/RESULTS.md
+
+# Local ESP32 Wi-Fi credentials
+firmware/esp32_rig/secrets.h
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.log

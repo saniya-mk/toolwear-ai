@@ -1,0 +1,11 @@
+Instructions for Mini Projects – AIML Students
+For your mini-project implementation, you must use ML algorithms from the following list:
+Linear Regression
+Decision Tree
+K-Nearest Neighbors (KNN)
+K-Means Clustering
+Artificial Neural Network (ANN)
+Ensemble Learning
+Support Vector Machine (SVM)
+Logistic Regression
+Baysian  Learning, other Clustering algorithms

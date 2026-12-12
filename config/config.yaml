@@ -1,0 +1,86 @@
+# ToolWearAI single source of truth configuration (Rule R4)
+
+project:
+  name: "ToolWearAI"
+  random_state: 42
+  data_source: "phm2010"  # "phm2010" or "synthetic"
+
+paths:
+  raw_dir: "data/raw"
+  interim_dir: "data/interim"
+  processed_dir: "data/processed"
+  models_dir: "models"
+  reports_dir: "reports"
+  test_samples_dir: "test_samples"
+
+data:
+  sampling_rate_hz: 50000
+  channels:
+    - "Fx"
+    - "Fy"
+    - "Fz"
+    - "Vx"
+    - "Vy"
+    - "Vz"
+    - "AE_rms"
+  labelled_cutters: ["c1", "c4", "c6"]
+  unlabelled_cutters: ["c2", "c3", "c5"]
+  use_extra_labelled_cutters: false
+  expected_cuts_per_cutter: 315
+  wear_target_mode: "mean"  # "mean" or "max" across the three flutes
+
+segmentation:
+  steady_force_fraction: 0.4
+  rolling_rms_window_samples: 2500
+  fallback_central_fraction: 0.6
+  window_duration_s: 0.1
+  window_samples: 5000
+  windows_per_cut: 8
+
+features:
+  time_domain:
+    - "rms"
+    - "mean"
+    - "std"
+    - "peak"
+    - "peak_to_peak"
+    - "crest_factor"
+    - "kurtosis"
+    - "skewness"
+    - "zero_crossing_rate"
+  fft_bands: 8
+  freq_domain:
+    - "band_energies_log"
+    - "spectral_centroid"
+    - "dominant_frequency"
+
+labels:
+  classes: ["fresh", "moderate", "worn"]
+  # Data-driven boundaries chosen by scripts/inspect_wear.py: Pooled tertiles are q33=94.76 um and q67=121.10 um (lowest cutter max is 165.17 um for c1). Choosing fresh<=95.0 um and moderate<=120.0 um gives >=15% pooled per class and guarantees all 3 classes appear in every cutter (c1, c4, c6) for LOCO folds.
+  thresholds_um:
+    fresh_max: 95.0
+    moderate_max: 120.0
+  # Rule R4: replacement_limit_um must always equal moderate_max (start of worn class).
+  replacement_limit_um: 120.0
+
+evaluation:
+  protocol: "loco"
+  demo_test_cutter: "c6"
+  demo_train_cutters: ["c1", "c4"]
+  inner_cv_splits: 2
+
+models:
+  regression:
+    - "LinearRegression"
+    - "DecisionTreeRegressor"
+    - "KNeighborsRegressor"
+    - "SVR"
+    - "RandomForestRegressor"
+    - "MLPRegressor"
+  classification:
+    - "LogisticRegression"
+    - "DecisionTreeClassifier"
+    - "KNeighborsClassifier"
+    - "SVC"
+    - "RandomForestClassifier"
+    - "MLPClassifier"
