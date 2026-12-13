@@ -154,23 +154,84 @@ def make_batch_wear_curve(batch_df: pd.DataFrame, cfg: dict[str, Any], title: st
     return _apply_dark_layout(fig, title, height=400)
 
 
-def make_loco_comparison_plotly(df: pd.DataFrame, metric_col: str, err_col: str, title: str, y_label: str) -> go.Figure:
+def make_loco_comparison_plotly(
+    df: pd.DataFrame,
+    metric_col: str,
+    err_col: str,
+    title: str,
+    y_label: str,
+    y_cap: float | None = None,
+) -> go.Figure:
     """Plot Raw vs. Baseline-Calibrated LOCO comparison across models and baselines."""
     fig = go.Figure()
-    for variant, color in (("raw", "#22d3c5"), ("baseline_calibrated", "#ffb224")):
+    clipped_notes: list[tuple[str, float, str, int]] = []
+    variant_styles = (
+        ("raw", "#22d3c5", -15),
+        ("baseline_calibrated", "#ffb224", 15),
+    )
+    for variant, color, x_shift in variant_styles:
         sub = df[df["variant"] == variant]
+        y_actual = sub[metric_col].astype(float).tolist()
+        err_actual = sub[err_col].astype(float).tolist() if err_col in sub.columns else [0.0] * len(sub)
+        models = sub["model"].astype(str).tolist()
+
+        if y_cap is not None:
+            y_plot = [min(val, y_cap) for val in y_actual]
+            # Suppress huge error bars on clipped bars so the axis stays readable.
+            err_plot = [0.0 if val > y_cap else err for val, err in zip(y_actual, err_actual)]
+            pattern_shapes = ["/" if val > y_cap else "" for val in y_actual]
+            for mod_name, real_val in zip(models, y_actual):
+                if real_val > y_cap:
+                    clipped_notes.append((mod_name, real_val, color, x_shift))
+        else:
+            y_plot = y_actual
+            err_plot = err_actual
+            pattern_shapes = [""] * len(y_actual)
+
+        customdata = list(zip(y_actual, err_actual))
         fig.add_trace(
             go.Bar(
                 name=variant,
-                x=sub["model"],
-                y=sub[metric_col],
-                error_y=dict(type="data", array=sub[err_col], visible=True) if err_col in sub.columns else None,
-                marker_color=color,
+                x=models,
+                y=y_plot,
+                customdata=customdata,
+                hovertemplate=(
+                    f"%{{x}} ({variant})<br>"
+                    "Mean: %{customdata[0]:.2f} ± %{customdata[1]:.2f}<extra></extra>"
+                ),
+                error_y=dict(type="data", array=err_plot, visible=True) if err_col in sub.columns else None,
+                marker=dict(color=color, pattern=dict(shape=pattern_shapes)),
             )
         )
+
     fig.update_layout(barmode="group")
-    fig.update_yaxes(title_text=y_label)
-    return _apply_dark_layout(fig, title, height=400)
+    if y_cap is not None:
+        fig.add_hline(
+            y=y_cap,
+            line_dash="dot",
+            line_color="rgba(255,255,255,0.28)",
+            annotation_text=f"Y-axis capped at {y_cap:.0f} um (hatched bars annotated with actual MAE)",
+            annotation_position="top left",
+            annotation_font=dict(color="#8b97ab", size=11),
+        )
+        for mod_name, real_val, color, x_shift in clipped_notes:
+            fig.add_annotation(
+                x=mod_name,
+                y=y_cap,
+                xshift=x_shift,
+                yshift=14,
+                text=f"↑ {real_val:.1f} um",
+                showarrow=False,
+                font=dict(color=color, size=11, family="JetBrains Mono, monospace"),
+                bgcolor="rgba(10,16,27,0.88)",
+                bordercolor=color,
+                borderwidth=1,
+                borderpad=2,
+            )
+        fig.update_yaxes(title_text=y_label, range=[0, y_cap * 1.18])
+    else:
+        fig.update_yaxes(title_text=y_label)
+    return _apply_dark_layout(fig, title, height=430)
 
 
 def make_esp32_trend_chart(df: pd.DataFrame, vib_threshold: float) -> go.Figure:
@@ -179,7 +240,7 @@ def make_esp32_trend_chart(df: pd.DataFrame, vib_threshold: float) -> go.Figure:
         rows=2,
         cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.10,
+        vertical_spacing=0.12,
         subplot_titles=(
             "MPU6050 Vibration RMS Trend (Indicator Only — NOT Wear in um)",
             "Sound Sensor Level (sound_rms)",
@@ -192,12 +253,34 @@ def make_esp32_trend_chart(df: pd.DataFrame, vib_threshold: float) -> go.Figure:
     fig.add_trace(go.Scatter(x=x_val, y=df["vib_rms_y"], name="vib_rms_y", line=dict(color="#ffb224", width=1.4)), row=1, col=1)
     fig.add_trace(go.Scatter(x=x_val, y=df["vib_rms_z"], name="vib_rms_z", line=dict(color="#34d399", width=1.4)), row=1, col=1)
     fig.add_trace(go.Scatter(x=x_val, y=vib_mag, name="vib_mag_rms", line=dict(color="#ff7a1a", width=2.4)), row=1, col=1)
-    fig.add_hline(y=vib_threshold, line_dash="dash", line_color="#ff4d5e", annotation_text=f"Indicator Threshold ({vib_threshold:.3f} g)", row=1, col=1)
+    fig.add_hline(y=vib_threshold, line_dash="dash", line_color="#ff4d5e", row=1, col=1)
+    fig.add_annotation(
+        x=0.01,
+        xref="x domain",
+        y=vib_threshold,
+        yref="y",
+        text=f"Indicator Threshold = {vib_threshold:.3f} g",
+        showarrow=False,
+        xanchor="left",
+        yanchor="bottom",
+        yshift=10,
+        font=dict(color="#ff8a96", size=11, family="JetBrains Mono, monospace"),
+        bgcolor="rgba(10,16,27,0.92)",
+        bordercolor="rgba(255,77,94,0.65)",
+        borderwidth=1,
+        borderpad=4,
+    )
 
     sound_col = "sound_rms" if "sound_rms" in df.columns else df.columns[-1]
     fig.add_trace(go.Scatter(x=x_val, y=df[sound_col], name=sound_col, line=dict(color="#a78bfa", width=2.0)), row=2, col=1)
 
+    y_top_row1 = max(float(vib_mag.max()), float(vib_threshold), 0.1) * 1.24
     fig.update_xaxes(title_text="Elapsed Time (s)", row=2, col=1)
-    fig.update_yaxes(title_text="RMS (g)", row=1, col=1)
+    fig.update_yaxes(title_text="RMS (g)", range=[0, y_top_row1], row=1, col=1)
     fig.update_yaxes(title_text="Sound Level", row=2, col=1)
-    return _apply_dark_layout(fig, "ESP32 Live Rig — MPU6050 Vibration & Sound Sensor Trend", height=480)
+    fig = _apply_dark_layout(fig, "ESP32 Live Rig — MPU6050 Vibration & Sound Sensor Trend", height=520)
+    fig.update_layout(
+        margin=dict(l=48, r=24, t=54, b=76),
+        legend=dict(orientation="h", yanchor="top", y=-0.16, x=0.5, xanchor="center"),
+    )
+    return fig

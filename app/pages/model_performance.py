@@ -55,6 +55,7 @@ def render(bundle_name: str) -> None:
                 err_col="cut_mae_std",
                 title="Regression Cut-Level MAE (Raw vs. Baseline-Calibrated + Reference Baselines)",
                 y_label="Cut MAE (um) — Lower is Better",
+                y_cap=60.0,
             ),
             config=PLOTLY_CONFIG,
         )

@@ -95,10 +95,11 @@ def render(bundle_name: str) -> None:
     c_th, c_rep = st.columns([2, 1])
     vib_thresh = c_th.slider(
         "Vibration Indicator Threshold (g RMS)",
-        min_value=0.05,
-        max_value=max(0.50, round(float(df["vib_mag_rms"].max()) * 1.4, 2)),
-        value=float(max(0.05, default_thresh)),
-        step=0.005,
+        min_value=0.050,
+        max_value=max(0.500, round(float(df["vib_mag_rms"].max()) * 1.4, 3)),
+        value=float(max(0.050, default_thresh)),
+        step=0.001,
+        format="%.3f",
     )
     replay_n = c_rep.slider("Replay Windows Shown", min_value=min(10, len(df)), max_value=len(df), value=len(df))
     view_df = df.iloc[:replay_n]

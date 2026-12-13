@@ -202,6 +202,44 @@ def test_uploaded_file_preserves_filename_returns_signal_and_singular_wording() 
     assert "1 windows evaluated" not in rendered_text
 
 
+def test_model_performance_regression_chart_cap_and_live_rig_threshold_sync() -> None:
+    """Verify regression MAE chart caps extreme bars cleanly and Live Rig slider matches indicator card."""
+    import pandas as pd
+
+    reg_df = pd.read_csv(REPO_ROOT / "reports" / "results" / "loco_regression_summary.csv")
+    fig = charts.make_loco_comparison_plotly(
+        reg_df,
+        metric_col="cut_mae_mean",
+        err_col="cut_mae_std",
+        title="Regression Test",
+        y_label="Cut MAE (um)",
+        y_cap=60.0,
+    )
+    y_range = list(fig.layout.yaxis.range)
+    assert y_range[0] == 0 and 60.0 <= y_range[1] <= 75.0
+    ann_texts = " ".join(str(a.text) for a in fig.layout.annotations)
+    assert "180.2" in ann_texts
+    assert "1649.8" in ann_texts
+
+    esp_df = pd.read_csv(REPO_ROOT / "data" / "samples" / "ESP32_SIMULATED_rig_log.csv")
+    esp_fig = charts.make_esp32_trend_chart(esp_df, 0.177)
+    thresh_anns = [a for a in esp_fig.layout.annotations if "Indicator Threshold" in str(a.text)]
+    assert len(thresh_anns) == 1
+    assert float(thresh_anns[0].x) <= 0.05
+    assert float(thresh_anns[0].yshift or 0) >= 8
+    assert esp_fig.layout.legend.orientation == "h"
+
+    at = AppTest.from_file(str(REPO_ROOT / "app" / "main.py"), default_timeout=45)
+    at.run()
+    at.sidebar.radio[0].set_value("Live Rig").run(timeout=45)
+    assert not at.exception
+    slider_el = at.slider[0]
+    assert slider_el.format == "%.3f"
+    slider_str = f"{float(slider_el.value):.3f}"
+    markdown_text = "\n".join(el.value for el in at.markdown)
+    assert f"Threshold = {slider_str} g" in markdown_text
+
+
 def test_dashboard_data_access_on_manifest_samples() -> None:
     """Run dashboard's shared inference & validation functions on manifest samples."""
     cfg = load_config()
