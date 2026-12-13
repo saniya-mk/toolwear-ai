@@ -33,5 +33,19 @@
 - **Verified:**
   - `venv\Scripts\python.exe scripts\build_features.py` -> exit code 0, `NaN=0/0`, `Inf=0/0`, `Constant=0/0`.
   - `venv\Scripts\python.exe -m pytest -v` -> all 17 tests passed.
+
+## Phase 3 — Models & Evaluation (Completed & Verified)
+- **Done:**
+  - Recreated `.agents/rules/toolwear.md` verbatim from Sections 1–2 of `docs/ll.pdf` (`git log --all -- .agents` had no commits) and exempted it in `tests/test_compliance.py`.
+  - Implemented `src/toolwear/models.py` (6 regression + 6 classification course-list `Pipeline`s with `StandardScaler` and compact `GroupKFold` grids), `src/toolwear/evaluate.py` (window & cut-level metrics, plain-NumPy `Baseline_TrainMean` and `Baseline_CutNumberLinear`, adjacent vs. 2-class jump confusion breakdown, 5 Matplotlib figures), `src/toolwear/ablation.py` (5-group sensor ablation, RF impurity + held-out `c6` permutation importance), `src/toolwear/train.py` (strict 133-feature isolation, `raw` vs. first-30-cuts `baseline_calibrated` variants, `GroupKFold` inner CV, `models/demo_c6/` + `models/production/`, `reports/RESULTS.md`), and `scripts/run_training.py`.
+  - Added Phase 3 tests in `tests/test_phase3_models.py` (strict 133-feature leakage test, disjoint LOCO cutters, isolated per-cutter baseline calibration, adjacent vs. 2-class jumps, NumPy baselines, synthetic end-to-end smoke test).
+- **Verified:**
+  - `venv\Scripts\python.exe -m pytest -v` -> `22 passed in 255.71s`.
+  - `venv\Scripts\python.exe scripts\run_training.py` on real PHM2010 (`runtime = 871.19s` / `14m37s` wall time, `< 15 min`):
+    - Winning variant: `raw` (outperformed `baseline_calibrated` across both tasks; small first-30-cuts MAD denominators destabilized linear/MLP models).
+    - Best Regressor (`KNeighborsRegressor`, `raw`): cut-level LOCO `MAE = 13.72 +/- 1.31 um`, `RMSE = 16.02 um`, `R^2 = +0.788` (beats `Baseline_CutNumberLinear` `19.52 um` by `5.80 um` and `Baseline_TrainMean` `31.83 um` by `18.11 um`).
+    - Best Classifier (`SVC`, `raw`): cut-level LOCO `Macro F1 = 0.865 +/- 0.029`, `Accuracy = 88.0%`, `113` adjacent errors (`12.0%`), **`0` two-class jumps (`0.0%`)** (beats `Baseline_CutNumberLinear` `Macro F1 = 0.645` by `+0.220`).
+    - Sensor ablation (`all_channels` F1 `0.865` vs `force_plus_vibration` `0.741`, `force_only` `0.691`, `vibration_only` `0.602`, `ae_only` `0.476`).
+    - Saved `reports/RESULTS.md`, `reports/results/*.csv|json`, `reports/figures/*.png`, `models/demo_c6/`, and `models/production/`.
 - **Open / Next:**
-  - Phase 3 (Models & Evaluation) — awaiting user approval to start.
+  - Phase 4 (Inference Layer) — awaiting user approval to start (K-Means bonus skipped for now per user instruction).

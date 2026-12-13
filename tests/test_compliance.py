@@ -48,6 +48,7 @@ SKIP_DIR_NAMES = {".git", "venv", ".venv", "__pycache__", ".pytest_cache", "data
 EXEMPT_FILES = {
     Path("tests/test_compliance.py"),
     Path("docs/hod_rules.txt"),
+    Path(".agents/rules/toolwear.md"),
 }
 RULE_DOC_FILES = {
     Path("PROGRESS.md"),
