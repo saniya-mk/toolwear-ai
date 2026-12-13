@@ -19,7 +19,19 @@
   - Added Phase 1 tests in `tests/test_phase1_data.py` and `pyproject.toml`.
 - **Verified:**
   - `venv\Scripts\python.exe scripts\inspect_wear.py` -> exit code 0; figures saved and `config/config.yaml` updated.
+  - Phase 1 fix applied: skipped `10%` steady-segment margin at both ends (`steady_margin_fraction: 0.10`), added window quality filters (`min_window_force_rms_fraction: 0.80`, `max_window_spike_factor: 5.0`), and regenerated `reports/figures/steady_cut_detection.png` (`c_1_001`, `c_4_150`, `c_6_315` verified with zero orange windows touching entry/exit ramps).
   - Full-cutter streaming benchmark on `c1` (315 cuts, 2,520 windows, 0 fallbacks): `54.59s`, peak OS working set `119.49 MB` (well below 2 GB limit).
   - `venv\Scripts\python.exe -m pytest -v` -> all 12 tests passed.
+
+## Phase 2 — Features & QA (Completed & Verified)
+- **Done:**
+  - Implemented `src/toolwear/features.py`: 19 documented features per channel (9 time-domain + 8 log10 AC FFT band energies + spectral centroid + dominant frequency) across 7 channels = `133` raw features per window (NumPy/SciPy only, NO per-cutter normalisation).
+  - Parallelized per-cut extraction with `joblib` (`loky` backend) with deterministic `(cutter, cut_id, window_idx)` sorting.
+  - Cached raw feature matrices to disk keyed by `get_feature_config_hash(cfg)` (`55ecce9c0a5c`), separating labelled cutters (`c1, c4, c6` -> `(7554, 146)`) and unlabelled demo cutters (`c2, c3, c5` -> `(7526, 138)`, tagged `labelled=False`, `data_source="phm2010_unlabelled"`).
+  - Implemented `scripts/build_features.py` generating `reports/results/feature_qa.json`, `reports/results/feature_qa.md`, per-cutter window drop logs (`c1`: 4, `c4`: 2, `c6`: 0, `c2`: 3, `c3`: 16, `c5`: 15 dropped), first-30-cuts baseline comparison across `c1`/`c4`/`c6`, and 3 feature-vs-wear plots (`features_vs_wear_1_force.png`, `features_vs_wear_2_vibration.png`, `features_vs_wear_3_ae_fft.png`).
+  - Added Phase 2 unit tests in `tests/test_phase2_features.py` (133 feature names/units, sine RMS = A/sqrt(2), Gaussian kurtosis ~ 3, pure-tone FFT band, zero NaN/constant, unnormalised raw preservation, cache hit & hash invalidation, parallel determinism).
+- **Verified:**
+  - `venv\Scripts\python.exe scripts\build_features.py` -> exit code 0, `NaN=0/0`, `Inf=0/0`, `Constant=0/0`.
+  - `venv\Scripts\python.exe -m pytest -v` -> all 17 tests passed.
 - **Open / Next:**
-  - Phase 2 (Features & QA) — awaiting user approval to start.
+  - Phase 3 (Models & Evaluation) — awaiting user approval to start.

@@ -207,12 +207,16 @@ def plot_steady_cut_detections(
         ax.plot(t_rms, seg.rolling_rms[::rms_step], color="#22d3c5", linewidth=1.4, label="Rolling force RMS")
         ax.axhline(seg.threshold, color="#ffb224", linestyle="--", linewidth=1.1, label=f"Threshold ({seg.threshold:.2f})")
 
-        ax.axvspan(seg.start_idx / sr, seg.end_idx / sr, color="#34d399", alpha=0.12, label="Detected steady cut")
+        ax.axvspan(seg.start_idx / sr, seg.end_idx / sr, color="#34d399", alpha=0.08, label="Detected steady cut")
+        ax.axvspan(seg.inner_start_idx / sr, seg.inner_end_idx / sr, color="#34d399", alpha=0.16, label="Inner steady (10% margins skipped)")
         for idx, (w_s, w_e) in enumerate(spans):
-            ax.axvspan(w_s / sr, w_e / sr, color="#ff7a1a", alpha=0.35, label="8 extracted windows" if idx == 0 else None)
+            ax.axvspan(w_s / sr, w_e / sr, color="#ff7a1a", alpha=0.40, label="Kept windows" if idx == 0 else None)
 
         fb_note = " [FALLBACK]" if seg.used_fallback else ""
-        ax.set_title(f"{cut_path.name} — steady [{seg.start_idx/sr:.2f}s, {seg.end_idx/sr:.2f}s]{fb_note}")
+        ax.set_title(
+            f"{cut_path.name} — steady [{seg.start_idx/sr:.2f}s, {seg.end_idx/sr:.2f}s], "
+            f"inner [{seg.inner_start_idx/sr:.2f}s, {seg.inner_end_idx/sr:.2f}s], kept={len(spans)}{fb_note}"
+        )
         ax.set_ylabel("Force (N)")
         ax.grid(True, alpha=0.25)
         ax.legend(loc="upper right", fontsize=7.5, ncol=3)

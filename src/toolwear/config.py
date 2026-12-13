@@ -56,8 +56,20 @@ def resolve_path(path_value: str | Path, repo_root: Path = REPO_ROOT) -> Path:
 
 
 def get_config_hash(cfg: dict[str, Any]) -> str:
-    """Compute a short deterministic SHA-256 prefix for feature/model caching."""
+    """Compute a short deterministic SHA-256 prefix for full config tracking."""
     canonical = json.dumps(cfg, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
+
+
+def get_feature_config_hash(cfg: dict[str, Any]) -> str:
+    """Compute a deterministic hash covering only data, segmentation, feature, and label settings."""
+    relevant = {
+        "data": cfg.get("data", {}),
+        "segmentation": cfg.get("segmentation", {}),
+        "features": cfg.get("features", {}),
+        "labels": cfg.get("labels", {}),
+    }
+    canonical = json.dumps(relevant, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
 
 

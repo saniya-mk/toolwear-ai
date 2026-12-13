@@ -33,6 +33,9 @@ segmentation:
   steady_force_fraction: 0.4
   rolling_rms_window_samples: 2500
   fallback_central_fraction: 0.6
+  steady_margin_fraction: 0.10
+  min_window_force_rms_fraction: 0.80
+  max_window_spike_factor: 5.0
   window_duration_s: 0.1
   window_samples: 5000
   windows_per_cut: 8

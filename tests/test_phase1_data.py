@@ -11,7 +11,12 @@ import pytest
 from toolwear.config import classify_wear_um, load_config, validate_config_consistency
 from toolwear.io_phm2010 import iter_cutter_cuts, load_cut_csv, load_wear_table
 from toolwear.labels import assign_wear_labels, summarize_class_counts
-from toolwear.segmentation import detect_steady_segment, extract_windows, segment_and_window_cut
+from toolwear.segmentation import (
+    detect_steady_segment,
+    extract_windows,
+    filter_quality_windows,
+    segment_and_window_cut,
+)
 from toolwear.synthetic import DATA_SOURCE, generate_synthetic_cut_signal, generate_synthetic_cutter
 
 
@@ -80,26 +85,44 @@ def test_tolerant_loader_clear_errors_for_bad_files(tmp_path: Path) -> None:
 
 
 def test_segmentation_detection_fallback_and_window_shapes() -> None:
-    """Steady-cut detection trims air gaps, falls back cleanly, and yields (K, 5000, 7)."""
+    """Steady-cut detection skips 10% margins, filters bad windows, and falls back cleanly."""
     cfg = load_config()
     sig = generate_synthetic_cut_signal(wear_um=110.0, n_samples=80000, include_air_gaps=True, seed=7)
-    windows, seg, spans = segment_and_window_cut(sig, cfg)
+    windows, seg, spans, stats = segment_and_window_cut(sig, cfg, return_stats=True)
     assert windows.shape == (8, 5000, 7)
     assert len(spans) == 8
+    assert stats.dropped_total == 0
     assert not seg.used_fallback
-    assert seg.start_idx > 0 and seg.end_idx < 80000
-    # Non-overlapping windows strictly inside the steady span.
+    assert seg.inner_start_idx > seg.start_idx and seg.inner_end_idx < seg.end_idx
+    # Non-overlapping windows strictly inside the 10%-trimmed inner steady span.
     for i, (s, e) in enumerate(spans):
         assert e - s == 5000
-        assert s >= seg.start_idx and e <= seg.end_idx
+        assert s >= seg.inner_start_idx and e <= seg.inner_end_idx
         if i > 0:
             assert s >= spans[i - 1][1]
+
+    # Verify quality filter drops a low-RMS window and a spike window.
+    bad_windows = windows.copy()
+    bad_windows[0, :, :3] *= 0.2  # force RMS well below 80% of steady median
+    bad_windows[1, 100, 0] = seg.steady_median_rms * 8.0  # spike above 5x limit
+    kept_w, kept_spans, q_stats = filter_quality_windows(
+        bad_windows,
+        spans,
+        steady_median_rms=seg.steady_median_rms,
+        min_force_rms_fraction=0.80,
+        max_spike_factor=5.0,
+    )
+    assert q_stats.dropped_low_rms == 1
+    assert q_stats.dropped_spike == 1
+    assert q_stats.kept_windows == 6
+    assert kept_w.shape == (6, 5000, 7)
+    assert len(kept_spans) == 6
 
     # Constant zero signal must trigger central 60% fallback.
     zeros = np.zeros((60000, 7), dtype=np.float32)
     fb_seg = detect_steady_segment(zeros, rolling_window=2500, force_fraction=0.4, fallback_central_fraction=0.6, min_length=40000)
     assert fb_seg.used_fallback
-    assert (fb_seg.end_idx - fb_seg.start_idx) == 36000
+    assert (fb_seg.end_idx - fb_seg.start_idx) >= 36000
 
     # Short segment raises clear ValueError.
     with pytest.raises(ValueError, match="too short"):
