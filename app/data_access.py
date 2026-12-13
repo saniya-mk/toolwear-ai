@@ -23,6 +23,7 @@ from toolwear.inference import (
     LoadedBundle,
     load_model_bundle,
     predict_batch_csv,
+    predict_from_array,
     predict_from_csv,
 )
 from toolwear.io_phm2010 import UNLABELLED_CUTTERS, discover_cutter_files, load_cut_csv
@@ -121,8 +122,12 @@ def run_unified_uploaded_bytes(
     raw_bytes: bytes,
     bundle_name: str,
     sampling_rate_hz: float | None = None,
-) -> InferenceResult:
-    """Validate and predict on uploaded file bytes using the exact CLI validator."""
+) -> tuple[InferenceResult, np.ndarray]:
+    """Validate and run the real inference pipeline on uploaded bytes, preserving filename.
+
+    Returns `(InferenceResult, validated_signal_array)` so the Signals and
+    Spectrum tabs draw the actual uploaded waveform.
+    """
     cfg = get_cached_config()
     bundle = get_cached_bundle(bundle_name)
     suffix = Path(filename).suffix or ".csv"
@@ -130,9 +135,21 @@ def run_unified_uploaded_bytes(
         tmp.write(raw_bytes)
         tmp_path = Path(tmp.name)
     try:
-        res = predict_from_csv(tmp_path, cfg=cfg, bundle=bundle, sampling_rate_hz=sampling_rate_hz)
-        # Preserve original uploaded filename in source_name.
-        return InferenceResult(**{**res.__dict__, "source_name": filename})
+        validated = validate_cut_csv(tmp_path, cfg, sampling_rate_hz=sampling_rate_hz)
+        res = predict_from_array(
+            validated.signal,
+            cfg=cfg,
+            bundle=bundle,
+            source_name=filename,
+            sampling_rate_hz=sampling_rate_hz,
+        )
+        return res, validated.signal
+    except FileNotFoundError as exc:
+        clean_msg = str(exc).replace(str(tmp_path), filename).replace(tmp_path.name, filename)
+        raise FileNotFoundError(clean_msg) from exc
+    except ValueError as exc:
+        clean_msg = str(exc).replace(str(tmp_path), filename).replace(tmp_path.name, filename)
+        raise ValueError(clean_msg) from exc
     finally:
         tmp_path.unlink(missing_ok=True)
 

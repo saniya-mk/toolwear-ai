@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from app import charts, data_access, theme
@@ -148,6 +150,56 @@ def test_streamlit_subprocess_launch_and_health_check(tmp_path: Path) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=5)
+
+
+def test_theme_css_does_not_hide_sidebar_expand_controls() -> None:
+    """Fail if theme CSS hides stHeader or any sidebar expand/collapse control."""
+    css_match = re.search(r"<style>(.*?)</style>", theme.THEME_STYLE_BLOCK, flags=re.DOTALL)
+    assert css_match is not None, "THEME_STYLE_BLOCK must contain <style>...</style>"
+    css = re.sub(r"/\*.*?\*/", "", css_match.group(1), flags=re.DOTALL)
+
+    protected_selectors = (
+        "stHeader",
+        "stExpandSidebarButton",
+        "stSidebarCollapseButton",
+        "collapsedControl",
+        "stToolbar",
+    )
+    # Inspect every selector { ... } rule block for display:none or visibility:hidden.
+    for selector_block, body in re.findall(r"([^{}]+)\{([^{}]+)\}", css):
+        body_norm = re.sub(r"\s+", " ", body.lower())
+        is_hidden = "display: none" in body_norm or "display:none" in body_norm or "visibility: hidden" in body_norm or "visibility:hidden" in body_norm
+        if is_hidden:
+            for sel in protected_selectors:
+                assert sel.lower() not in selector_block.lower(), (
+                    f"Theme CSS hides sidebar/header control '{sel}' in rule: {selector_block.strip()}"
+                )
+
+    assert "stExpandSidebarButton" in css
+    assert "@media (max-width: 768px)" in css
+
+
+def test_uploaded_file_preserves_filename_returns_signal_and_singular_wording() -> None:
+    """Uploaded CSVs run real pipeline, keep user filename on errors, and return real signal."""
+    with pytest.raises(ValueError) as exc_info:
+        data_access.run_unified_uploaded_bytes("my_custom_bad_log.csv", b"1,2,3,4,5\n", "demo_c6")
+    err_msg = str(exc_info.value)
+    assert "my_custom_bad_log.csv" in err_msg
+    assert "tw_upload_" not in err_msg
+
+    sample_path = REPO_ROOT / "data" / "samples" / "c6_fresh_cut010_window.csv"
+    res, sig = data_access.run_unified_uploaded_bytes("uploaded_c6_fresh.csv", sample_path.read_bytes(), "demo_c6")
+    assert res.source_name == "uploaded_c6_fresh.csv"
+    assert res.n_windows == 1
+    assert sig.shape == (5000, 7)
+
+    # Verify Analyzer singular wording ("1 window evaluated", not "1 windows evaluated") via AppTest.
+    at = AppTest.from_file(str(REPO_ROOT / "app" / "main.py"), default_timeout=45)
+    at.run()
+    at.sidebar.radio[0].set_value("Analyzer").run(timeout=45)
+    rendered_text = "\n".join(el.value for el in at.markdown)
+    assert "1 window evaluated" in rendered_text
+    assert "1 windows evaluated" not in rendered_text
 
 
 def test_dashboard_data_access_on_manifest_samples() -> None:

@@ -47,8 +47,10 @@ def render_html(raw_html: str) -> None:
 
 def inject_theme_css() -> None:
     """Inject fonts, animated engineering grid, gear watermark, and glassmorphism styles."""
-    render_html(
-        """
+    render_html(THEME_STYLE_BLOCK)
+
+
+THEME_STYLE_BLOCK = """
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@600;700&display=swap');
 
@@ -66,9 +68,65 @@ def inject_theme_css() -> None:
             --red: #ff4d5e;
         }
 
-        #MainMenu, header[data-testid="stHeader"], footer, [data-testid="stSidebarNav"], [data-testid="stToolbar"] {
+        /* Hide default Streamlit footer, menu, deploy chrome, and auto-multipages nav,
+           while keeping stHeader and the sidebar expand/collapse controls visible. */
+        #MainMenu, footer, [data-testid="stSidebarNav"], [data-testid="stAppDeployButton"] {
             display: none !important;
             visibility: hidden !important;
+        }
+
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+            border-bottom: none !important;
+            pointer-events: none;
+            z-index: 1000 !important;
+        }
+
+        header[data-testid="stHeader"] button,
+        [data-testid="stExpandSidebarButton"],
+        [data-testid="stExpandSidebarButton"] button,
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="stSidebarCollapseButton"] button {
+            pointer-events: auto !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
+        [data-testid="stExpandSidebarButton"] button,
+        [data-testid="stSidebarCollapseButton"] button {
+            background: rgba(16, 24, 39, 0.92) !important;
+            border: 1px solid rgba(34, 211, 197, 0.55) !important;
+            border-radius: 8px !important;
+            color: #e8edf5 !important;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+        }
+
+        [data-testid="stExpandSidebarButton"] button:hover,
+        [data-testid="stSidebarCollapseButton"] button:hover {
+            border-color: #ffb224 !important;
+            color: #ffb224 !important;
+        }
+
+        @media (max-width: 768px) {
+            [data-testid="stExpandSidebarButton"] button {
+                min-width: 86px !important;
+                min-height: 40px !important;
+                padding: 4px 10px !important;
+                gap: 6px !important;
+                background: rgba(16, 24, 39, 0.96) !important;
+                border: 1px solid #22d3c5 !important;
+            }
+            [data-testid="stExpandSidebarButton"] button::after {
+                content: "MENU";
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 0.72rem;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                color: #e8edf5;
+            }
         }
 
         .stApp {
@@ -291,7 +349,6 @@ def inject_theme_css() -> None:
             </svg>
         </div>
         """
-    )
 
 
 def render_top_badges(

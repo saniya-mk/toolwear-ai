@@ -43,7 +43,8 @@ def render(bundle_name: str) -> None:
         try:
             batch_df = predict_batch_csv(tmp_path, cfg=cfg, bundle=bundle)
         except (FileNotFoundError, ValueError) as exc:
-            st.error(f"Batch validation rejected `{up.name}`: {exc}")
+            clean_msg = str(exc).replace(str(tmp_path), up.name).replace(tmp_path.name, up.name)
+            st.error(f"Batch validation rejected `{up.name}`: {clean_msg}")
             return
         finally:
             tmp_path.unlink(missing_ok=True)

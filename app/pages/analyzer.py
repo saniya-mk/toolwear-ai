@@ -33,6 +33,7 @@ def _render_result_panel(
     cfg: dict[str, Any],
     signal_arr: np.ndarray | None = None,
     feature_row_df: pd.DataFrame | None = None,
+    is_cached_replay: bool = False,
 ) -> None:
     """Render the unified status banner, gauge, SVC second opinion, cross-check, and tabs."""
     render_status_banner(
@@ -82,7 +83,8 @@ def _render_result_panel(
 
         m1, m2 = st.columns(2)
         with m1:
-            render_stat_card("RF Tree Spread (+/-)", f"{res.rf_tree_uncertainty_um:.2f} um", f"{res.n_windows} windows evaluated")
+            win_word = "window" if res.n_windows == 1 else "windows"
+            render_stat_card("RF Tree Spread (+/-)", f"{res.rf_tree_uncertainty_um:.2f} um", f"{res.n_windows} {win_word} evaluated")
         with m2:
             gt_val = f"{res.true_wear_um:.2f} um" if res.true_wear_um is not None else "No ground truth"
             gt_sub = f"Error: {res.error_um:+.2f} um" if res.error_um is not None else res.ground_truth_status
@@ -107,16 +109,20 @@ def _render_result_panel(
     with tab_sig:
         if signal_arr is not None:
             st.plotly_chart(make_signals_plot(signal_arr, float(cfg["data"]["sampling_rate_hz"])), config=PLOTLY_CONFIG)
-        else:
+        elif is_cached_replay:
             st.info("Raw waveform not loaded for cached cut replay (using cached 133 features for fast prediction).")
+        else:
+            st.info("No waveform array available for plotting.")
     with tab_spec:
         if signal_arr is not None:
             st.plotly_chart(
                 make_spectrum_plot(signal_arr, float(cfg["data"]["sampling_rate_hz"]), int(cfg["features"]["fft_bands"])),
                 config=PLOTLY_CONFIG,
             )
+        elif is_cached_replay:
+            st.info("Raw waveform not loaded for cached cut replay; enable 'Also load raw waveform from data/raw/' to inspect the FFT spectrum.")
         else:
-            st.info("Select Sample Library, Upload CSV, or enable raw signal loading to inspect the FFT spectrum.")
+            st.info("No waveform array available for spectrum plotting.")
     with tab_feat:
         if feature_row_df is not None:
             st.dataframe(feature_row_df, hide_index=True)
@@ -193,7 +199,7 @@ def render(bundle_name: str) -> None:
         res = predict_from_cached_cut(cutter_id, int(cut_id), bundle_name)
         cut_feats = src_df[(src_df["cutter"] == cutter_id) & (src_df["cut_id"] == int(cut_id))][["window_idx"] + list(bundle.feature_names)[:15]]
         sig = load_raw_cut_signal_if_present(cutter_id, int(cut_id)) if load_raw else None
-        _render_result_panel(res, cfg, signal_arr=sig, feature_row_df=cut_feats)
+        _render_result_panel(res, cfg, signal_arr=sig, feature_row_df=cut_feats, is_cached_replay=True)
 
     else:
         uploaded = st.file_uploader("Upload a 7-channel CNC sensor CSV (50 kHz)", type=["csv", "txt", "bin"])
@@ -202,8 +208,8 @@ def render(bundle_name: str) -> None:
             return
         try:
             raw_bytes = uploaded.getvalue()
-            res = run_unified_uploaded_bytes(uploaded.name, raw_bytes, bundle_name=bundle_name)
-            st.success(f"Validated and analyzed `{uploaded.name}` cleanly.")
-            _render_result_panel(res, cfg, signal_arr=None)
+            res, sig = run_unified_uploaded_bytes(uploaded.name, raw_bytes, bundle_name=bundle_name)
+            st.success(f"Validated and analyzed `{uploaded.name}` via the live inference pipeline.")
+            _render_result_panel(res, cfg, signal_arr=sig, is_cached_replay=False)
         except (FileNotFoundError, ValueError) as exc:
             st.error(f"Validation rejected `{uploaded.name}`: {exc}")
