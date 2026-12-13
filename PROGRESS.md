@@ -91,3 +91,17 @@
   - Real-browser sidebar verification attempted on `http://127.0.0.1:8505`, blocked because Chrome remote debugging (`DevToolsActivePort`) was unavailable on the system.
 - **Open / Next:**
   - Real-browser sidebar verification once Chrome remote debugging is enabled, or Phase 7 (ESP32 rig) upon user approval.
+
+## Phase 7 — ESP32 Live Rig & Flask Ingest Server (Desktop Simulation & Tests Verified; Hardware Not Compiled/Flashed Here)
+- **Done:**
+  - Updated `.gitignore` to exclude `data/live/` alongside `firmware/esp32_rig/secrets.h`, and aligned `scripts/make_test_samples.py` (`ESP32_SIMULATED_rig_log.csv` + `manifest.json` rejection expectation `"Wrong column names or order"`) to the exact 7-column schema `timestamp_ms,vib_rms_x,vib_rms_y,vib_rms_z,vib_dom_hz,sound_rms,vib_mag_rms`.
+  - Created `firmware/esp32_rig/secrets.example.h` (`WIFI_SSID`, `WIFI_PASSWORD`, `INGEST_URL`) and `firmware/esp32_rig/esp32_rig.ino` (pins `SDA_PIN=21`, `SCL_PIN=22`, `SOUND_ADC_PIN=34` ADC1; raw `Wire` MPU6050 register access with `WHO_AM_I` check, +-2g range, 184 Hz DLPF, measured sample rate printout, 256-sample burst window with mean subtraction, RMS + 256-pt radix-2 FFT dominant frequency limited by Nyquist, relative AC `sound_rms`, `FEATURE`/`RAW` Serial modes at `115200` baud, Wi-Fi JSON POST, zero motor-control code and zero current sensor).
+  - Created `firmware/ingest_server.py` (Flask `/ingest`, `/latest`, `/health` endpoints validating every field/type/finiteness/range and appending validated rows to `data/live/rig_log.csv`), updated `app/pages/live_rig.py` to distinguish offline server vs. running empty server + `Refresh Feed`, and created `scripts/simulate_esp32_post.py` to simulate ESP32 burst POSTs.
+  - Created `docs/ESP32_RIG.md` with pinout table, ASCII wiring diagram, supervisor-confirmed MOSFET/driver + flyback diode motor safety note, 1,260 INR BOM table, Arduino IDE setup (`ESP32 Dev Module`, `115200` baud), 5-step bring-up checklist, and honest Rule R8 scope/uncompiled hardware disclaimer.
+  - Added `tests/test_phase7_rig.py` verifying valid POSTs, `/health`, `/latest`, every missing/out-of-range/non-finite/bad-type field rejection, exact 7-column schema parity across `ingest_server.py` / `ESP32_SIMULATED_rig_log.csv` / `esp32_rig.ino`, firmware/doc checks, and `Live Rig` reading from a live ingest server + warning cleanly when offline.
+- **Verified:**
+  - Live demo with `firmware/ingest_server.py`, `scripts/simulate_esp32_post.py` (25 windows HTTP 201), and `Live Rig` `AppTest` reading `Live Ingest Server Feed` (`Indicator State = ELEVATED VIBRATION INDICATOR`, `Threshold = 0.194 g`).
+  - `venv\Scripts\python.exe -m pytest -v` -> full suite run after Phase 7 changes (see latest session output).
+  - **Hardware limitation stated plainly:** `firmware/esp32_rig/esp32_rig.ino` has **NOT** been compiled in Arduino IDE or flashed onto physical ESP32 hardware in this environment.
+- **Open / Next:**
+  - Phase 8 (Tests, Documentation Refactor, Viva Prep & Demo Rehearsal) upon user approval, plus physical ESP32 bring-up using `docs/ESP32_RIG.md`.

@@ -84,21 +84,26 @@ def _steady_slice(sig: np.ndarray, length: int, cfg: dict[str, Any]) -> np.ndarr
 
 
 def _build_esp32_simulated_csv(path: Path) -> None:
-    """Create a simulated 6-column ESP32 FEATURE log (MPU6050 + sound sensor, never feeds 7-ch models)."""
+    """Create a simulated 7-column ESP32 FEATURE log (MPU6050 + sound sensor, never feeds 7-ch PHM2010 models)."""
     rng = np.random.default_rng(77)
     n = 120
     rows = []
     for i in range(n):
         t_ms = i * 200
         drift = 1.0 + 0.35 * (i / float(n))
+        vx = round(float(0.08 * drift + rng.normal(0, 0.005)), 5)
+        vy = round(float(0.09 * drift + rng.normal(0, 0.005)), 5)
+        vz = round(float(0.07 * drift + rng.normal(0, 0.005)), 5)
+        vmag = round(float(np.sqrt(vx * vx + vy * vy + vz * vz)), 5)
         rows.append(
             {
                 "timestamp_ms": t_ms,
-                "vib_rms_x": round(float(0.08 * drift + rng.normal(0, 0.005)), 5),
-                "vib_rms_y": round(float(0.09 * drift + rng.normal(0, 0.005)), 5),
-                "vib_rms_z": round(float(0.07 * drift + rng.normal(0, 0.005)), 5),
+                "vib_rms_x": vx,
+                "vib_rms_y": vy,
+                "vib_rms_z": vz,
                 "vib_dom_hz": round(float(172.0 + rng.normal(0, 3.0)), 2),
                 "sound_rms": round(float(0.18 * drift + rng.normal(0, 0.01)), 5),
+                "vib_mag_rms": vmag,
             }
         )
     pd.DataFrame(rows).to_csv(path, index=False)
@@ -228,7 +233,7 @@ def build_test_pack(out_dir: Path, cfg: dict[str, Any]) -> dict[str, Any]:
             "cutter": None,
             "cli_args": [],
             "expected_outcome": "reject",
-            "expected_message": "Wrong channel count",
+            "expected_message": "Wrong column names or order",
             "expected_class": None,
             "expected_status": None,
             "true_wear_um": None,

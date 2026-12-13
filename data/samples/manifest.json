@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-13T08:59:21.635431+00:00",
+  "generated_utc": "2026-12-13T16:03:36.807350+00:00",
   "samples_dir": "C:\\Users\\Saniya\\Desktop\\toolwear-ai\\data\\samples",
   "data_source": "phm2010",
   "total_files": 21,
@@ -172,7 +172,7 @@
       "cutter": null,
       "cli_args": [],
       "expected_outcome": "reject",
-      "expected_message": "Wrong channel count",
+      "expected_message": "Wrong column names or order",
       "expected_class": null,
       "expected_status": null,
       "true_wear_um": null,

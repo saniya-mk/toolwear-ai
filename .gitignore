@@ -8,10 +8,11 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Raw, interim, and cached feature datasets
+# Raw, interim, live rig logs, and cached feature datasets
 data/raw/
 data/interim/
 data/processed/
+data/live/
 
 # Trained model artifacts
 models/

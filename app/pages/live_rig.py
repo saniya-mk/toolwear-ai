@@ -15,20 +15,30 @@ from app.data_access import get_cached_bundle
 from app.theme import render_html, render_stat_card, render_top_badges
 from toolwear.config import REPO_ROOT
 
-REQUIRED_ESP32_COLS = ("timestamp_ms", "vib_rms_x", "vib_rms_y", "vib_rms_z", "vib_dom_hz", "sound_rms")
+REQUIRED_ESP32_COLS = (
+    "timestamp_ms",
+    "vib_rms_x",
+    "vib_rms_y",
+    "vib_rms_z",
+    "vib_dom_hz",
+    "sound_rms",
+    "vib_mag_rms",
+)
 
 
-def _fetch_live_ingest_rows(url: str) -> pd.DataFrame | None:
-    """Fetch latest rows from optional `firmware/ingest_server.py` without crashing if offline."""
+def _fetch_live_ingest_rows(url: str) -> tuple[pd.DataFrame | None, str]:
+    """Fetch latest rows from `firmware/ingest_server.py` and report connection status cleanly."""
     try:
         with urllib.request.urlopen(url, timeout=1.5) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         rows = payload.get("rows", payload) if isinstance(payload, dict) else payload
-        if isinstance(rows, list) and rows:
-            return pd.DataFrame(rows)
-    except Exception:
-        return None
-    return None
+        if isinstance(rows, list):
+            if rows:
+                return pd.DataFrame(rows), "connected"
+            return None, "empty"
+        return None, "bad_format"
+    except Exception as exc:
+        return None, f"offline: {exc}"
 
 
 def render(bundle_name: str) -> None:
@@ -72,10 +82,23 @@ def render(bundle_name: str) -> None:
             st.error(f"Could not parse ESP32 CSV `{up.name}`: {exc}")
             return
     else:
-        server_url = st.text_input("Ingest Server URL", value="http://127.0.0.1:5000/latest")
-        df = _fetch_live_ingest_rows(server_url)
+        col_url, col_btn = st.columns([4, 1])
+        server_url = col_url.text_input("Ingest Server URL", value="http://127.0.0.1:5000/latest")
+        col_btn.markdown("<div style='height:1.75rem;'></div>", unsafe_allow_html=True)
+        col_btn.button("Refresh Feed")
+        df, feed_state = _fetch_live_ingest_rows(server_url)
         if df is None:
-            st.warning("Live ingest server is not reachable right now. Start `firmware/ingest_server.py` (Phase 7) or switch to Simulated Rig Log.")
+            if feed_state == "empty":
+                st.info(
+                    "Ingest server is running, but no ESP32 windows have been logged yet. "
+                    "POST windows from the ESP32 or run `python scripts/simulate_esp32_post.py`."
+                )
+            else:
+                st.warning(
+                    f"Live ingest server is not running or unreachable at `{server_url}`. "
+                    "Start it with `python firmware/ingest_server.py` (and optionally run "
+                    "`python scripts/simulate_esp32_post.py`), or switch to Simulated Rig Log."
+                )
             return
 
     missing_cols = [c for c in ("vib_rms_x", "vib_rms_y", "vib_rms_z", "vib_dom_hz") if c not in df.columns]
@@ -86,7 +109,8 @@ def render(bundle_name: str) -> None:
     df = df.copy()
     if "sound_rms" not in df.columns:
         df["sound_rms"] = 0.0
-    df["vib_mag_rms"] = np.sqrt(df["vib_rms_x"] ** 2 + df["vib_rms_y"] ** 2 + df["vib_rms_z"] ** 2)
+    if "vib_mag_rms" not in df.columns:
+        df["vib_mag_rms"] = np.sqrt(df["vib_rms_x"] ** 2 + df["vib_rms_y"] ** 2 + df["vib_rms_z"] ** 2)
 
     base_n = min(10, len(df))
     baseline_vib = float(df["vib_mag_rms"].iloc[:base_n].median())
