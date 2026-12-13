@@ -71,9 +71,11 @@ def main(argv: list[str] | None = None) -> int:
     print("-" * 72)
     print(f"Predicted Flank Wear  : {res.wear_um:.2f} um (decision regressor: {res.decision_regressor})")
     print(f"Wear Class & Alert    : class={res.wear_class.upper()} | status={res.alert_status.upper()} (limit={res.replacement_limit_um:.1f} um)")
+    conf_tag = ", low confidence" if res.second_opinion_low_confidence else ""
     print(
         f"Second Opinion (SVC)  : {res.second_opinion_class.upper()} "
-        f"(probs={ {k: round(v, 3) for k, v in res.second_opinion_probabilities.items()} }) | "
+        f"(top_prob={res.second_opinion_top_prob:.3f}{conf_tag}; "
+        f"probs={ {k: round(v, 3) for k, v in res.second_opinion_probabilities.items()} }) | "
         f"agrees={res.second_opinion_agrees}"
     )
     print(f"RF Tree Uncertainty   : +/- {res.rf_tree_uncertainty_um:.2f} um | Model agreement: {res.model_agreement_count}/{res.model_total_count}")

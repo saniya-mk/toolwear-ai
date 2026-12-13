@@ -142,3 +142,50 @@ def test_unlabelled_cutter_tag_extrapolation_note_and_cli(tmp_path: Path, capsys
     assert rc_bad == 1
     captured_err = capsys.readouterr()
     assert "REJECTED" in captured_err.err
+
+
+def test_svc_second_opinion_top_prob_and_low_confidence_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SVC second opinion shows top_prob and prints 'low confidence' iff top_prob < 0.60."""
+    cfg = load_config()
+    bundle = load_model_bundle(cfg)
+    sig = generate_synthetic_cut_signal(wear_um=110.0, n_samples=5000, include_air_gaps=False, seed=11)
+    csv_path = tmp_path / "conf_check.csv"
+    _write_cut_csv(csv_path, sig, header="Fx,Fy,Fz,Vx,Vy,Vz,AE_rms")
+
+    class _MockSVC:
+        def __init__(self, probs: list[float]) -> None:
+            self.classes_ = np.array([0, 1, 2])
+            self._probs = np.array([probs], dtype=np.float64)
+
+        def predict_proba(self, X: np.ndarray) -> np.ndarray:
+            return np.repeat(self._probs, len(X), axis=0)
+
+    # Low confidence (< 0.60)
+    low_classifiers = dict(bundle.classifiers)
+    low_classifiers[bundle.best_classifier] = _MockSVC([0.25, 0.55, 0.20])
+    low_bundle = replace(bundle, classifiers=low_classifiers)
+    res_low = predict_from_array(sig, cfg, low_bundle, source_name="low_conf")
+    assert np.isclose(res_low.second_opinion_top_prob, 0.55)
+    assert res_low.second_opinion_low_confidence is True
+
+    monkeypatch.setattr("toolwear.predict.predict_from_csv", lambda *a, **kw: res_low)
+    assert predict_cli_main([str(csv_path)]) == 0
+    out_low = capsys.readouterr().out
+    assert "top_prob=0.550, low confidence" in out_low
+    assert "agrees=" in out_low
+
+    # High confidence (>= 0.60)
+    high_classifiers = dict(bundle.classifiers)
+    high_classifiers[bundle.best_classifier] = _MockSVC([0.10, 0.80, 0.10])
+    high_bundle = replace(bundle, classifiers=high_classifiers)
+    res_high = predict_from_array(sig, cfg, high_bundle, source_name="high_conf")
+    assert np.isclose(res_high.second_opinion_top_prob, 0.80)
+    assert res_high.second_opinion_low_confidence is False
+
+    monkeypatch.setattr("toolwear.predict.predict_from_csv", lambda *a, **kw: res_high)
+    assert predict_cli_main([str(csv_path)]) == 0
+    out_high = capsys.readouterr().out
+    assert "top_prob=0.800;" in out_high
+    assert "low confidence" not in out_high

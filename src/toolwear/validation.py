@@ -129,9 +129,16 @@ def validate_signal_array(
     if n_samples < req_samples:
         dur_s = n_samples / float(sr)
         req_s = req_samples / float(sr)
+        min_sanity_rows = max(50, req_samples // 10)
+        if n_samples < min_sanity_rows:
+            raise ValueError(
+                f"Recording below minimum signal length in '{source_name}': got {n_samples} rows "
+                f"({dur_s:.4f} s at {sr} Hz), below minimum {min_sanity_rows} rows and "
+                f"need at least {req_samples} samples ({req_s:.3f} s) for 1 window."
+            )
         raise ValueError(
-            f"Recording too short in '{source_name}': got {n_samples} samples ({dur_s:.3f} s at {sr} Hz), "
-            f"need at least {req_samples} samples ({req_s:.3f} s) for 1 window."
+            f"Recording too short for 1 window in '{source_name}': got {n_samples} samples "
+            f"({dur_s:.3f} s at {sr} Hz), need at least {req_samples} samples ({req_s:.3f} s)."
         )
 
     # Sanity check physical magnitudes to catch gross unit mismatches.
@@ -164,9 +171,17 @@ def validate_cut_csv(
     path = Path(csv_path)
     if not path.is_file():
         raise FileNotFoundError(f"Input file not found: {path}")
+    if path.suffix.lower() != ".csv":
+        raise ValueError(
+            f"Non-CSV file rejected '{path.name}': expected a .csv file, got '{path.suffix or 'no extension'}'."
+        )
 
     expected_sr = int(cfg["data"]["sampling_rate_hz"])
     sr = validate_sampling_rate(expected_sr if sampling_rate_hz is None else sampling_rate_hz, expected_hz=expected_sr)
+
+    raw_bytes = path.read_bytes()
+    if b"\x00" in raw_bytes[:4096]:
+        raise ValueError(f"Non-CSV binary content detected in '{path.name}'.")
 
     with path.open("r", encoding="utf-8", errors="replace") as handle:
         first_non_empty = ""
@@ -197,6 +212,8 @@ def validate_cut_csv(
             skipinitialspace=True,
             dtype=str,
         )
+    except pd.errors.EmptyDataError as exc:
+        raise ValueError(f"CSV '{path.name}' contains no signal data rows.") from exc
     except Exception as exc:
         raise ValueError(f"Failed to parse CSV '{path.name}': {exc}") from exc
 

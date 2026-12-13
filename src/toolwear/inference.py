@@ -66,6 +66,8 @@ class InferenceResult:
     second_opinion_classifier: str
     second_opinion_class: str
     second_opinion_probabilities: dict[str, float]
+    second_opinion_top_prob: float
+    second_opinion_low_confidence: bool
     second_opinion_agrees: bool
     rf_tree_uncertainty_um: float
     extrapolation_warning: str | None
@@ -290,6 +292,8 @@ def _predict_validated_signal(
     decision = classify_wear_um(wear_um, cfg)
 
     svc_class = all_cls_preds[bundle.best_classifier]
+    svc_top_prob = float(max(svc_probs_dict.values())) if svc_probs_dict else 0.0
+    svc_low_conf = svc_top_prob < 0.60
     svc_agrees = svc_class == decision.wear_class
 
     # Count how many of the 6 classifiers + 6 regressors (mapped via R4) agree with decision class.
@@ -332,6 +336,8 @@ def _predict_validated_signal(
         second_opinion_classifier=bundle.best_classifier,
         second_opinion_class=svc_class,
         second_opinion_probabilities=svc_probs_dict,
+        second_opinion_top_prob=svc_top_prob,
+        second_opinion_low_confidence=svc_low_conf,
         second_opinion_agrees=svc_agrees,
         rf_tree_uncertainty_um=rf_uncertainty,
         extrapolation_warning=extrapolation_warning,

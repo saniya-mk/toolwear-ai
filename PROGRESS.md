@@ -61,3 +61,15 @@
   - `venv\Scripts\python.exe -m toolwear.predict` verified on `c_6_001.csv` (`37.04 um`, `FRESH/HEALTHY`), `c_6_315.csv` (`176.39 um`, `WORN/REPLACE` with KNN ceiling warning), `c_2_150.csv` (`98.37 um`, `MODERATE/MONITOR`, `"no ground truth"`), `--bundle production` (prints training-cutter warning), and invalid sampling rate (`exit code 1`, `[REJECTED]`).
 - **Open / Next:**
   - Phase 5 (Test Pack) — awaiting user approval to start.
+
+## Phase 5 — Test Pack (Completed & Verified)
+- **Done:**
+  - Phase 4 fix: added `second_opinion_top_prob` and `second_opinion_low_confidence` (`< 0.60`) in `src/toolwear/inference.py` and `src/toolwear/predict.py`, plus unit tests in `tests/test_phase4_inference.py`.
+  - Hardened `src/toolwear/validation.py` to distinguish below-minimum vs. `< 1 window` lengths, reject non-CSV files (`.bin` / null bytes), and report clear `EmptyDataError` messages on header-only CSVs.
+  - Built `scripts/make_test_samples.py` generating 21 files in `data/samples/` (`19.72 MB`, `< 50 MB` limit so not git-ignored): 4 held-out `c6` single windows (fresh, moderate, worn, EOL), `c6` multi-window cut, 15-cut `c6` tool-life batch, unlabelled `c2`/`c3`/`c5` cuts, `ESP32_SIMULATED_rig_log.csv`, 11 invalid input files, and `data/samples/manifest.json`.
+  - Added `tests/test_phase5_samples.py` verifying every manifest entry through real Python inference and CLI subprocesses (R4 class/status agreement, `"no ground truth"` tagging on `c2/c3/c5`, expected rejection messages, non-zero exit codes, and zero tracebacks).
+- **Verified:**
+  - `venv\Scripts\python.exe scripts\make_test_samples.py` -> 21 files (`19.72 MB`, `data_source = "phm2010"`).
+  - `venv\Scripts\python.exe -m pytest -v` -> all 28 tests passed.
+- **Open / Next:**
+  - Phase 6 (Dashboard) — awaiting user approval to start.
