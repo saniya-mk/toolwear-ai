@@ -66,7 +66,7 @@
 - **Done:**
   - Phase 4 fix: added `second_opinion_top_prob` and `second_opinion_low_confidence` (`< 0.60`) in `src/toolwear/inference.py` and `src/toolwear/predict.py`, plus unit tests in `tests/test_phase4_inference.py`.
   - Hardened `src/toolwear/validation.py` to distinguish below-minimum vs. `< 1 window` lengths, reject non-CSV files (`.bin` / null bytes), and report clear `EmptyDataError` messages on header-only CSVs.
-  - Built `scripts/make_test_samples.py` generating 21 files in `data/samples/` (`19.72 MB`, `< 50 MB` limit so not git-ignored): 4 held-out `c6` single windows (fresh, moderate, worn, EOL), `c6` multi-window cut, 15-cut `c6` tool-life batch, unlabelled `c2`/`c3`/`c5` cuts, `ESP32_SIMULATED_rig_log.csv`, 11 invalid input files, and `data/samples/manifest.json`.
+  - Built `scripts/make_test_samples.py` generating 21 files in `data/samples/` (`19.72 MB`, `< 50 MB` limit so not git-ignored): 4 held-out `c6` single windows (fresh, moderate, worn, EOL), `c6` multi-window cut, 15-cut `c6` tool-life batch, unlabelled `c2`/`c3`/`c5` cuts, `ESP32_SIMULATED_rig_log.csv` (valid for Live Rig; rejected by 7-ch ML), 11 invalid input files (12 rejected entries total in `data/samples/manifest.json`), and `data/samples/manifest.json`.
   - Added `tests/test_phase5_samples.py` verifying every manifest entry through real Python inference and CLI subprocesses (R4 class/status agreement, `"no ground truth"` tagging on `c2/c3/c5`, expected rejection messages, non-zero exit codes, and zero tracebacks).
 - **Verified:**
   - `venv\Scripts\python.exe scripts\make_test_samples.py` -> 21 files (`19.72 MB`, `data_source = "phm2010"`).
@@ -81,9 +81,11 @@
 ## Phase 6 — Streamlit Dashboard (Build Only — Completed & Verified via pytest)
 - **Done:**
   - Configured `.streamlit/config.toml` (`showSidebarNavigation = false`) and built dark industrial control-room theme in `app/theme.py` (inline SVGs, zero emojis, flattened HTML, animated grid/gear/hero/status/stepper, `@st.cache_resource`).
-  - Built `app/charts.py` (Plotly dark charts with `config={'displayModeBar': False}` and `120 um` dataset-derived demo threshold), `app/data_access.py` (shared CLI validation & inference calls, dynamic report loading from `reports/`), `app/app.py` (`st.session_state` navigation, `demo_c6` default with held-out badge + `production` warning), and all 9 pages in `app/pages/` (`overview.py`, `analyzer.py`, `batch_analysis.py`, `simulation.py`, `pipeline_explorer.py`, `model_performance.py`, `test_lab.py`, `live_rig.py`, `about.py`).
-  - Added `tests/test_phase6_dashboard.py` importing all dashboard modules, running all 9 pages via Streamlit `AppTest`, and executing dashboard helpers across all `data/samples/manifest.json` entries.
+  - Built `app/charts.py` (Plotly dark charts with `config={'displayModeBar': False}` and `120 um` dataset-derived demo threshold), `app/data_access.py` (shared CLI validation & inference calls, dynamic report loading from `reports/`), `app/main.py` (renamed from `app/app.py` to prevent `app` package shadowing; places repo root and `src/` at `sys.path[0]`, `st.session_state` navigation, `demo_c6` default with held-out badge + `production` warning), and all 9 pages in `app/pages/` (`overview.py`, `analyzer.py`, `batch_analysis.py`, `simulation.py`, `pipeline_explorer.py`, `model_performance.py`, `test_lab.py`, `live_rig.py`, `about.py`).
+  - Updated `app/pages/batch_analysis.py` with `"Rough linear estimate, not a guarantee"` and a training-wear ceiling note for late-life predictions.
+  - Added `tests/test_phase6_dashboard.py` importing all dashboard modules, running all 9 pages via Streamlit `AppTest`, launching real `python -m streamlit run app/main.py` as a subprocess and verifying `/_stcore/health` + HTTP GET `/`, and executing dashboard helpers across all `data/samples/manifest.json` entries.
 - **Verified:**
-  - `venv\Scripts\python.exe -m pytest -v` -> all 32 tests passed (browser screenshot verification deferred per instruction).
+  - `venv\Scripts\python.exe -m pytest -v` -> all 33 tests passed (including real Streamlit subprocess launch and `/_stcore/health` check).
+  - Standalone `streamlit run app/main.py --server.headless true` launch -> `/_stcore/health` returned HTTP 200 `ok`, main page returned HTTP 200, then stopped cleanly (Chrome browser screenshot verification deferred pending user Chrome remote debugging).
 - **Open / Next:**
   - Phase 6 browser verification (1440x900 & 390px) or Phase 7 (ESP32 rig) upon user approval.

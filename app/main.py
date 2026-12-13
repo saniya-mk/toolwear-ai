@@ -7,12 +7,14 @@ from pathlib import Path
 
 import streamlit as st
 
-# Ensure repo root and src/ are importable regardless of working directory.
+# Ensure repo root and src/ sit at sys.path[0] ahead of app/ (added by Streamlit)
+# before any `from app...` or `from toolwear...` imports.
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = REPO_ROOT / "src"
-for _p in (str(REPO_ROOT), str(SRC_DIR)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+for _p in (str(SRC_DIR), str(REPO_ROOT)):
+    if _p in sys.path:
+        sys.path.remove(_p)
+    sys.path.insert(0, _p)
 
 from app.data_access import get_cached_config  # noqa: E402
 from app.pages import (  # noqa: E402

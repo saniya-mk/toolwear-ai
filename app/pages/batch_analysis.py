@@ -57,13 +57,13 @@ def render(bundle_name: str) -> None:
 
     # Linear extrapolation estimate of remaining cuts to limit from last 5 cuts.
     tail = batch_df.sort_values("cut_id").tail(min(5, len(batch_df)))
-    rul_str = "Reached" if first_replace is not None else "N/A"
+    rul_str = "Limit reached" if first_replace is not None else "N/A"
     if first_replace is None and len(tail) >= 2:
         slope, intercept = np.polyfit(tail["cut_id"].to_numpy(dtype=float), tail["wear_um"].to_numpy(dtype=float), 1)
         if slope > 1e-3:
             est_cut = (limit_um - intercept) / slope
             rem = max(0.0, est_cut - float(tail["cut_id"].iloc[-1]))
-            rul_str = f"~{rem:.0f} cuts (linear est.)"
+            rul_str = f"~{rem:.0f} cuts"
 
     mae_str = "-"
     if batch_df["error_um"].notna().any():
@@ -75,7 +75,7 @@ def render(bundle_name: str) -> None:
     with c2:
         render_stat_card("First Replace Cut", f"Cut #{first_replace}" if first_replace is not None else "None yet", "Demo threshold = 120.0 um")
     with c3:
-        render_stat_card("Remaining Life (Est.)", rul_str, "Linear extrapolation estimate only")
+        render_stat_card("Remaining Life", rul_str, "Rough linear estimate, not a guarantee")
     with c4:
         render_stat_card("Batch MAE vs True", mae_str, "Measured true_wear_um" if mae_str != "-" else "No ground truth")
 
@@ -83,7 +83,9 @@ def render(bundle_name: str) -> None:
 
     render_html(
         '<div class="tw-card" style="padding:10px 14px;font-size:0.84rem;color:#8b97ab;">'
-        'Note: Remaining useful life is a simple linear extrapolation estimate, and the 120.0 um limit is a dataset-derived demo threshold.</div>'
+        '<strong>Notes:</strong> Remaining life is a <strong>rough linear estimate, not a guarantee</strong>. '
+        'Late-life predictions are capped by the training wear range because KNeighborsRegressor averages training neighbors and cannot extrapolate higher. '
+        'The 120.0 um limit is a dataset-derived demo threshold.</div>'
     )
 
     st.dataframe(batch_df, hide_index=True)

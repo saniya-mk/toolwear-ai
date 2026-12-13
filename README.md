@@ -12,4 +12,5 @@ python -m venv venv
 pip install -r requirements.txt
 python scripts/check_data.py
 pytest
+streamlit run app/main.py
 ```
