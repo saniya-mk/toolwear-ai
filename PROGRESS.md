@@ -49,3 +49,15 @@
     - Saved `reports/RESULTS.md`, `reports/results/*.csv|json`, `reports/figures/*.png`, `models/demo_c6/`, and `models/production/`.
 - **Open / Next:**
   - Phase 4 (Inference Layer) — awaiting user approval to start (K-Means bonus skipped for now per user instruction).
+
+## Phase 4 — Inference Layer (Completed & Verified)
+- **Done:**
+  - Verified Rule R4 status-derivation design before coding: compared `KNeighborsRegressor -> classify_wear_um` (`Macro F1 = 0.8033 +/- 0.0312`, `Acc = 81.6%`, `174` adjacent errors, `0` two-class jumps) against `SVC` (`Macro F1 = 0.8648 +/- 0.0289`, `Acc = 88.0%`, `113` adjacent errors, `0` two-class jumps) on `raw` LOCO. Adopted the default design: predicted wear value drives `wear_class` & `alert_status` via `classify_wear_um` (Rule R4 holds by construction), while `SVC` is reported separately as a second opinion with agreement flag.
+  - Implemented `src/toolwear/validation.py` (strictly rejecting wrong column names, wrong channel counts, too-short recordings, NaN/Inf/missing cells, wrong sampling rates, and bad units without silent coercion).
+  - Implemented `src/toolwear/inference.py` (single unified `validate -> window -> features -> models -> decision` path, RF tree-spread uncertainty, all-model cross-check & agreement count, per-stage timings, KNN upper-ceiling warning `>= 85%` of `train_max_wear_um`, `"no ground truth"` tagging for `c2`/`c3`/`c5`, and batch CSV support) and `src/toolwear/predict.py` (`python -m toolwear.predict`).
+  - Added Phase 4 unit tests in `tests/test_phase4_inference.py`.
+- **Verified:**
+  - `venv\Scripts\python.exe -m pytest -v` -> all 25 tests passed.
+  - `venv\Scripts\python.exe -m toolwear.predict` verified on `c_6_001.csv` (`37.04 um`, `FRESH/HEALTHY`), `c_6_315.csv` (`176.39 um`, `WORN/REPLACE` with KNN ceiling warning), `c_2_150.csv` (`98.37 um`, `MODERATE/MONITOR`, `"no ground truth"`), `--bundle production` (prints training-cutter warning), and invalid sampling rate (`exit code 1`, `[REJECTED]`).
+- **Open / Next:**
+  - Phase 5 (Test Pack) — awaiting user approval to start.
