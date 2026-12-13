@@ -84,7 +84,7 @@ def _steady_slice(sig: np.ndarray, length: int, cfg: dict[str, Any]) -> np.ndarr
 
 
 def _build_esp32_simulated_csv(path: Path) -> None:
-    """Create a simulated 6-column ESP32 FEATURE log (never feeds 7-ch wear models)."""
+    """Create a simulated 6-column ESP32 FEATURE log (MPU6050 + sound sensor, never feeds 7-ch models)."""
     rng = np.random.default_rng(77)
     n = 120
     rows = []
@@ -98,7 +98,7 @@ def _build_esp32_simulated_csv(path: Path) -> None:
                 "vib_rms_y": round(float(0.09 * drift + rng.normal(0, 0.005)), 5),
                 "vib_rms_z": round(float(0.07 * drift + rng.normal(0, 0.005)), 5),
                 "vib_dom_hz": round(float(172.0 + rng.normal(0, 3.0)), 2),
-                "current_rms_a": round(float(1.45 * drift + rng.normal(0, 0.03)), 4),
+                "sound_rms": round(float(0.18 * drift + rng.normal(0, 0.01)), 5),
             }
         )
     pd.DataFrame(rows).to_csv(path, index=False)
@@ -233,7 +233,7 @@ def build_test_pack(out_dir: Path, cfg: dict[str, Any]) -> dict[str, Any]:
             "expected_status": None,
             "true_wear_um": None,
             "data_source": "synthetic",
-            "description": "Simulated 6-col ESP32 FEATURE log for Live Rig; rejected by 7-channel wear inference (Rule R8).",
+            "description": "Simulated 6-col ESP32 FEATURE log (MPU6050 + sound sensor) for Live Rig indicator; rejected by 7-channel wear inference (Rule R8).",
         }
     )
 

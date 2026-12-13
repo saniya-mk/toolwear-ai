@@ -73,3 +73,17 @@
   - `venv\Scripts\python.exe -m pytest -v` -> all 28 tests passed.
 - **Open / Next:**
   - Phase 6 (Dashboard) — awaiting user approval to start.
+
+## Hardware Scope Update (MPU6050 + Sound Sensor)
+- Replaced ACS712 current sensor with a **sound sensor** alongside the **MPU6050** vibration sensor across the plan, `scripts/make_test_samples.py`, and `data/samples/ESP32_SIMULATED_rig_log.csv` (`sound_rms`).
+- The ESP32 rig cannot feed the 7-channel PHM2010 wear models (different channel count and sampling rate); Live Rig shows a live vibration trend with a simple threshold clearly labelled as an indicator and NOT a wear prediction in um.
+
+## Phase 6 — Streamlit Dashboard (Build Only — Completed & Verified via pytest)
+- **Done:**
+  - Configured `.streamlit/config.toml` (`showSidebarNavigation = false`) and built dark industrial control-room theme in `app/theme.py` (inline SVGs, zero emojis, flattened HTML, animated grid/gear/hero/status/stepper, `@st.cache_resource`).
+  - Built `app/charts.py` (Plotly dark charts with `config={'displayModeBar': False}` and `120 um` dataset-derived demo threshold), `app/data_access.py` (shared CLI validation & inference calls, dynamic report loading from `reports/`), `app/app.py` (`st.session_state` navigation, `demo_c6` default with held-out badge + `production` warning), and all 9 pages in `app/pages/` (`overview.py`, `analyzer.py`, `batch_analysis.py`, `simulation.py`, `pipeline_explorer.py`, `model_performance.py`, `test_lab.py`, `live_rig.py`, `about.py`).
+  - Added `tests/test_phase6_dashboard.py` importing all dashboard modules, running all 9 pages via Streamlit `AppTest`, and executing dashboard helpers across all `data/samples/manifest.json` entries.
+- **Verified:**
+  - `venv\Scripts\python.exe -m pytest -v` -> all 32 tests passed (browser screenshot verification deferred per instruction).
+- **Open / Next:**
+  - Phase 6 browser verification (1440x900 & 390px) or Phase 7 (ESP32 rig) upon user approval.

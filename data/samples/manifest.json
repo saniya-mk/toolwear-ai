@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-13T08:32:44.731057+00:00",
+  "generated_utc": "2026-12-13T08:59:21.635431+00:00",
   "samples_dir": "C:\\Users\\Saniya\\Desktop\\toolwear-ai\\data\\samples",
   "data_source": "phm2010",
   "total_files": 21,
@@ -177,7 +177,7 @@
       "expected_status": null,
       "true_wear_um": null,
       "data_source": "synthetic",
-      "description": "Simulated 6-col ESP32 FEATURE log for Live Rig; rejected by 7-channel wear inference (Rule R8)."
+      "description": "Simulated 6-col ESP32 FEATURE log (MPU6050 + sound sensor) for Live Rig indicator; rejected by 7-channel wear inference (Rule R8)."
     },
     {
       "filename": "invalid_wrong_columns.csv",
