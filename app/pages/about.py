@@ -1,4 +1,4 @@
-"""Page 9: About — Team, BEC Bagalkot, SDG 9 & SDG 12, Tech Stack, and Limitations."""
+"""Page 9: About — SDG 9 & SDG 12, Tech Stack, and Limitations."""
 
 from __future__ import annotations
 
@@ -20,8 +20,7 @@ def render(bundle_name: str) -> None:
             '<div class="tw-card">'
             '<h4 style="margin-top:0;color:#22d3c5;">Project Team & Institution</h4>'
             '<p style="color:#e8edf5;margin-bottom:6px;"><strong>ML-Based Tool Wear Prediction in CNC Machines</strong></p>'
-            '<p style="color:#8b97ab;font-size:0.9rem;">Department of AI &amp; ML, Basaveshwar Engineering College (BEC), Bagalkot.<br>'
-            'Students: Saniya M K, Keertana Kattimani, Shalini Y.</p>'
+            '<p style="color:#8b97ab;font-size:0.9rem;">Built by Saniya M K.</p>'
             '<h4 style="color:#ffb224;">Course-Compliant Tech Stack</h4>'
             '<p style="color:#8b97ab;font-size:0.9rem;margin-bottom:0;">Python 3.11 (CPU-only), NumPy, SciPy, Pandas, PyArrow, '
             'scikit-learn (Linear Regression, Logistic Regression, Decision Tree, KNN, SVM, Random Forest, MLP), Streamlit, Plotly.</p>'

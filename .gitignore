@@ -29,3 +29,5 @@ firmware/esp32_rig/secrets.h
 .DS_Store
 Thumbs.db
 *.log
+
+.agents/
