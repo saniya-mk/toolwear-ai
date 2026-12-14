@@ -68,10 +68,9 @@ def main() -> None:
         nav_choice = st.radio(
             "Navigation",
             list(PAGES.keys()),
-            index=list(PAGES.keys()).index(st.session_state["active_page"]),
+            key="active_page",
             label_visibility="collapsed",
         )
-        st.session_state["active_page"] = nav_choice
 
         st.divider()
         bundle_label = st.selectbox(

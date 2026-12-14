@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -52,6 +53,11 @@ def test_every_manifest_entry_through_inference_and_cli() -> None:
     bundle = load_model_bundle(cfg, bundle_name=f"demo_{cfg['evaluation']['demo_test_cutter']}")
     manifest = _load_manifest()
 
+    cli_env = os.environ.copy()
+    src_str = str(REPO_ROOT / "src")
+    existing_pp = cli_env.get("PYTHONPATH", "")
+    cli_env["PYTHONPATH"] = f"{src_str}{os.pathsep}{existing_pp}" if existing_pp else src_str
+
     for entry in manifest["entries"]:
         fpath = SAMPLES_DIR / entry["filename"]
         cli_args = list(entry.get("cli_args", []))
@@ -98,6 +104,7 @@ def test_every_manifest_entry_through_inference_and_cli() -> None:
             proc = subprocess.run(
                 [sys.executable, "-m", "toolwear.predict", str(fpath), *cli_args],
                 cwd=str(REPO_ROOT),
+                env=cli_env,
                 capture_output=True,
                 text=True,
                 check=False,
@@ -122,6 +129,7 @@ def test_every_manifest_entry_through_inference_and_cli() -> None:
             proc = subprocess.run(
                 [sys.executable, "-m", "toolwear.predict", str(fpath), *cli_args],
                 cwd=str(REPO_ROOT),
+                env=cli_env,
                 capture_output=True,
                 text=True,
                 check=False,

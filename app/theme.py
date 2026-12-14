@@ -95,7 +95,9 @@ THEME_STYLE_BLOCK = """
             opacity: 1 !important;
         }
 
+        button[data-testid="stExpandSidebarButton"],
         [data-testid="stExpandSidebarButton"] button,
+        button[data-testid="stSidebarCollapseButton"],
         [data-testid="stSidebarCollapseButton"] button {
             background: rgba(16, 24, 39, 0.92) !important;
             border: 1px solid rgba(34, 211, 197, 0.55) !important;
@@ -104,13 +106,16 @@ THEME_STYLE_BLOCK = """
             box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
         }
 
+        button[data-testid="stExpandSidebarButton"]:hover,
         [data-testid="stExpandSidebarButton"] button:hover,
+        button[data-testid="stSidebarCollapseButton"]:hover,
         [data-testid="stSidebarCollapseButton"] button:hover {
             border-color: #ffb224 !important;
             color: #ffb224 !important;
         }
 
         @media (max-width: 768px) {
+            button[data-testid="stExpandSidebarButton"],
             [data-testid="stExpandSidebarButton"] button {
                 min-width: 86px !important;
                 min-height: 40px !important;
@@ -119,6 +124,7 @@ THEME_STYLE_BLOCK = """
                 background: rgba(16, 24, 39, 0.96) !important;
                 border: 1px solid #22d3c5 !important;
             }
+            button[data-testid="stExpandSidebarButton"]::after,
             [data-testid="stExpandSidebarButton"] button::after {
                 content: "MENU";
                 font-family: 'JetBrains Mono', monospace;

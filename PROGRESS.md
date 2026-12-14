@@ -117,3 +117,19 @@
   - Ran `venv\Scripts\python.exe -m pytest -v` (checking Rule R1 compliance across all `.md`/`.py`/`.ino` files alongside Phases 0–7 checks) -> all 63 tests passed.
 - **Open / Next:**
   - Phase 9 (Hardening & Traceability: `scripts/run_all.ps1`, `run_all.sh`, fresh-clone test, P1–P12 traceability matrix) upon user approval.
+
+## Phase 9 — Hardening & Traceability (Completed & Verified)
+- **Done:**
+  - Created one-command setup/run scripts `scripts/run_all.ps1` (Windows PowerShell, 0 parser errors) and `scripts/run_all.sh` (Mac/Linux bash) with `-SkipTests` / `--skip-tests` and `-SkipTrain` / `--skip-train` flags, registering `src/` via `toolwear_src.pth` inside `venv` and falling back cleanly to `--synthetic` when `data/raw/` is absent.
+  - Audited the entire repository for hardcoded absolute paths (`C:\Users`, `C:/Users`, `/Users/`, `/home/`): fixed the two occurrences found in `docs/DEMO_SCRIPT.md` and `scripts/make_test_samples.py` (`data/samples/manifest.json` `"samples_dir": "data/samples"`). Confirmed Python modules use relative config paths resolved via `pathlib.Path`.
+  - Pinned `playwright==1.66.0` in `requirements-dev.txt` and added `tests/test_playwright_ui.py`: launches real `streamlit run app/main.py` headless, checks zero `stException` / Python tracebacks / console errors / JS `pageerror` across all 9 dashboard pages at `1440x900` desktop (plus desktop sidebar collapse `<<` and reopen) and `390x844` mobile (`MENU` toggle + all 9 pages), and captures all 10 PNG screenshots into `docs/screenshots/`.
+  - Real-browser Playwright verification caught and fixed two real UI bugs: (1) `app/main.py` `st.radio` changed to `key="active_page"` (dropping dynamic `index=` so 2nd+ clicks switch pages cleanly in real browsers), and (2) `app/theme.py` CSS updated to match `button[data-testid="stExpandSidebarButton"]` directly (so dark theme border and mobile `MENU` badge style the `<button>` element in Streamlit 1.55.0).
+  - Hardened `tests/test_phase5_samples.py` CLI subprocess calls to include `src/` on `PYTHONPATH` so fresh-clone raw venvs pass `python -m toolwear.predict` without manual `.pth` setup.
+  - Built the P1–P12 synopsis and R1–R10 traceability matrix in `docs/TRACEABILITY.md`.
+- **Verified:**
+  - **Fresh-clone test:** `git clone` into `%TEMP%\toolwear_fresh_clone`, copied updated Phase 9 files + git-ignored `models/`, `reports/`, `data/processed/`, built a brand-new `venv` installing `requirements.txt` + `requirements-dev.txt`, and ran full `.\venv\Scripts\python.exe -m pytest -v` -> **`64 passed in 502.21s (0:08:22)`** (exit code `0`), then deleted `%TEMP%\toolwear_fresh_clone`.
+  - **Playwright UI smoke test & screenshots:** `tests/test_playwright_ui.py` passed (`1 passed in 40.62s`), saving `01_overview_desktop.png` through `10_mobile_sidebar_menu.png` in `docs/screenshots/`; screenshots `01`, `02`, `06`, `08`, and `10` visually inspected cleanly.
+  - **`arduino-cli` check:** Confirmed `arduino-cli` is **NOT** installed on this system (`Get-Command` and `%LOCALAPPDATA%` / `Program Files` searches returned nothing), so `firmware/esp32_rig/esp32_rig.ino` was not compile-checked or flashed here.
+  - **`tests/test_compliance.py`:** Ran after final `PROGRESS.md` edit -> 3 passed.
+- **Open / Next:**
+  - Compile & flash `firmware/esp32_rig/esp32_rig.ino` in Arduino IDE (`ESP32 Dev Module`, `115200` baud) on physical hardware using `docs/ESP32_RIG.md`.

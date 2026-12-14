@@ -6,7 +6,7 @@ Designed for three BEC AI & ML presenters splitting the story cleanly (**Speaker
 
 ## Pre-Demo Checklist (2 Minutes Before Examiners Arrive)
 
-Run from `c:\Users\Saniya\Desktop\toolwear-ai`:
+Run from the repository root (`toolwear-ai/`):
 
 ```powershell
 # Terminal 1 (Flask ESP32 ingest server on port 5000):

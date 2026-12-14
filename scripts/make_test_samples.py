@@ -299,9 +299,13 @@ def build_test_pack(out_dir: Path, cfg: dict[str, Any]) -> dict[str, Any]:
         )
 
     total_bytes = sum(p.stat().st_size for p in out_dir.iterdir() if p.is_file() and p.name != "manifest.json")
+    try:
+        rel_samples_dir = out_dir.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_samples_dir = out_dir.name
     manifest = {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
-        "samples_dir": str(out_dir),
+        "samples_dir": rel_samples_dir,
         "data_source": "phm2010" if sources_seen == {"phm2010"} else "mixed_or_synthetic",
         "total_files": len(manifest_entries),
         "total_size_mb": round(total_bytes / (1024 * 1024), 2),
