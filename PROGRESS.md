@@ -3,7 +3,7 @@
 ## Phase 0 — Plan and Scaffold (Completed & Verified)
 - **Done:**
   - Inspected `data/raw/` and documented the nested cut folder layout (`c<id>/c<id>/c_<id>_*.csv` + `c<id>/<id>_wear.csv`) vs. Section 3 in `docs/DATA.md`.
-  - Created repository scaffold matching Section 7 (`config/`, `data/`, `src/toolwear/`, `scripts/`, `app/pages/`, `firmware/esp32_rig/`, `tests/`, `docs/`, `reports/`, `models/`, `test_samples/`).
+  - Created repository scaffold matching Section 7 (`config/`, `data/`, `src/toolwear/`, `scripts/`, `app/pages/`, `firmware/esp32_rig/`, `tests/`, `docs/`, `reports/`, `models/`; test samples superseded by `data/samples/` in Phase 5).
   - Created `.gitignore`, pinned runtime `requirements.txt`, pinned dev `requirements-dev.txt`, `config/config.yaml`, `scripts/check_data.py`, and `tests/` skeleton.
   - Hardened `tests/test_compliance.py` (AST import check + word-boundary matching so `ColumnTransformer`/`FunctionTransformer` pass; proved it catches a temporary forbidden import and deleted the temp file).
   - Created `venv/` (Python 3.11.9) and installed all pinned packages cleanly.
@@ -99,9 +99,21 @@
   - Created `firmware/ingest_server.py` (Flask `/ingest`, `/latest`, `/health` endpoints validating every field/type/finiteness/range and appending validated rows to `data/live/rig_log.csv`), updated `app/pages/live_rig.py` to distinguish offline server vs. running empty server + `Refresh Feed`, and created `scripts/simulate_esp32_post.py` to simulate ESP32 burst POSTs.
   - Created `docs/ESP32_RIG.md` with pinout table, ASCII wiring diagram, supervisor-confirmed MOSFET/driver + flyback diode motor safety note, 1,260 INR BOM table, Arduino IDE setup (`ESP32 Dev Module`, `115200` baud), 5-step bring-up checklist, and honest Rule R8 scope/uncompiled hardware disclaimer.
   - Added `tests/test_phase7_rig.py` verifying valid POSTs, `/health`, `/latest`, every missing/out-of-range/non-finite/bad-type field rejection, exact 7-column schema parity across `ingest_server.py` / `ESP32_SIMULATED_rig_log.csv` / `esp32_rig.ino`, firmware/doc checks, and `Live Rig` reading from a live ingest server + warning cleanly when offline.
+  - Phase 7 fixes: added `split_rig_sessions` in `app/pages/live_rig.py` (treats backwards `timestamp_ms` as a new session, defaults to plotting only the latest session with a `Session` selector to inspect earlier runs, and adds a `Clear log` button resetting `data/live/rig_log.csv`); added `test_live_rig_splits_concatenated_sessions_and_clears_log` in `tests/test_phase7_rig.py`; updated `docs/ESP32_RIG.md` with exact `0.0.0.0:5000` server/simulator/dashboard/reset commands, Windows Firewall rule, phone-hotspot fallback, port `5000` alignment check, and `sound_rms` `0..1` normalization verification.
 - **Verified:**
   - Live demo with `firmware/ingest_server.py`, `scripts/simulate_esp32_post.py` (25 windows HTTP 201), and `Live Rig` `AppTest` reading `Live Ingest Server Feed` (`Indicator State = ELEVATED VIBRATION INDICATOR`, `Threshold = 0.194 g`).
-  - `venv\Scripts\python.exe -m pytest -v` -> full suite run after Phase 7 changes (see latest session output).
+  - `venv\Scripts\python.exe -m pytest tests/test_phase7_rig.py -v` -> 27 passed in 12.29s (including `test_live_rig_splits_concatenated_sessions_and_clears_log`).
   - **Hardware limitation stated plainly:** `firmware/esp32_rig/esp32_rig.ino` has **NOT** been compiled in Arduino IDE or flashed onto physical ESP32 hardware in this environment.
 - **Open / Next:**
-  - Phase 8 (Tests, Documentation Refactor, Viva Prep & Demo Rehearsal) upon user approval, plus physical ESP32 bring-up using `docs/ESP32_RIG.md`.
+  - Physical ESP32 bring-up using `docs/ESP32_RIG.md` when hardware is wired.
+
+## Phase 8 — Documentation & Viva Pack (Completed & Verified)
+- **Done:**
+  - Wrote full project `README.md` with verified PHM2010 LOCO metrics, PowerShell quick-start/ESP32 commands, repository map, "Claims We Do NOT Make" honesty checklist, `docs/screenshots/` capture checklist (`1440x900` & `390x844`), and SDG 9/12 summary.
+  - Wrote `docs/METHODOLOGY.md` (streaming pre-processing, 10% steady-cut margin, 133 features, LOCO + nested `GroupKFold`, raw vs. baseline-calibrated findings, ablation, R4 status derivation) and `docs/ALGORITHMS.md` (plain-language explanations, hyperparameters, verified metrics, and failure modes for every course-list algorithm + NumPy baselines).
+  - Wrote `docs/VIVA_QA.md` (42 honest Q&As plus explicit "Claims We Do NOT Make" checklist) and `docs/DEMO_SCRIPT.md` (5-minute 3-presenter script + Plan B fallbacks for Wi-Fi, hardware, and browser).
+  - Created `docs/screenshots/.gitkeep` and cleaned stale `Phase 0 (Current)` / `test_samples/` plan references in `implementation_plan.md` and `PROGRESS.md`.
+- **Verified:**
+  - Ran `venv\Scripts\python.exe -m pytest -v` (checking Rule R1 compliance across all `.md`/`.py`/`.ino` files alongside Phases 0–7 checks) -> all 63 tests passed.
+- **Open / Next:**
+  - Phase 9 (Hardening & Traceability: `scripts/run_all.ps1`, `run_all.sh`, fresh-clone test, P1–P12 traceability matrix) upon user approval.

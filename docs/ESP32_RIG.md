@@ -109,3 +109,48 @@ All pin constants live at the top of [`firmware/esp32_rig/esp32_rig.ino`](../fir
 3. **Idle Readings (Zero-Mean Check):** Leave the rig still on the table; confirm `vib_rms_x/y/z` and `vib_mag_rms` sit near the sensor noise floor (`~0.005–0.03 g`) because window-mean subtraction removes static 1 g gravity.
 4. **Baseline Capture:** Run `python firmware/ingest_server.py` on the laptop, capture ~10+ idle/light windows into `data/live/rig_log.csv`, and confirm the **Live Rig** dashboard page displays the baseline median and threshold cleanly.
 5. **Motor OFF vs. Motor ON Comparison:** Power the DC motor (with supervisor-approved driver/MOSFET + flyback diode) and verify both `vib_mag_rms` and relative `sound_rms` show a clear upward step crossing the dashboard indicator threshold line.
+
+---
+
+## 7. Laptop Commands, Firewall & Phone-Hotspot Fallback
+
+> **Port & `sound_rms` Normalization Check:** `firmware/ingest_server.py` (`--port 5000`), `firmware/esp32_rig/secrets.example.h` (`http://192.168.1.100:5000/ingest`), and the Live Rig default URL (`http://127.0.0.1:5000/latest`) all use **port `5000`**. In `firmware/esp32_rig/esp32_rig.ino`, `analogRead(SOUND_ADC_PIN)` is divided by `ADC_MAX_COUNTS = 4095.0f` before mean subtraction and RMS, so `sound_rms` is normalised to `[0.0, 1.0]` (`<= 0.5` AC RMS) before JSON POST.
+
+### Exact Run Commands (Windows PowerShell from repo root)
+
+1. **Start the Flask ingest server (listening on all interfaces, port `5000`):**
+   ```powershell
+   venv\Scripts\python.exe firmware\ingest_server.py --host 0.0.0.0 --port 5000
+   ```
+2. **Start the ESP32 window simulator (optional offline test without hardware):**
+   ```powershell
+   venv\Scripts\python.exe scripts\simulate_esp32_post.py --url http://127.0.0.1:5000/ingest --count 30
+   ```
+3. **Start the Streamlit dashboard:**
+   ```powershell
+   venv\Scripts\python.exe -m streamlit run app/main.py
+   ```
+   Open **Live Rig** -> **Live Ingest Server Feed** (`http://127.0.0.1:5000/latest`). If multiple runs are concatenated in `data/live/rig_log.csv`, the Live Rig splits runs whenever `timestamp_ms` resets backwards and plots only the **latest session** by default (use the **Session** selector to view earlier runs).
+4. **Reset / Clear `data/live/rig_log.csv`:**
+   - Click the **Clear log** button in Live Rig (`Live Ingest Server Feed`), **or** run in PowerShell:
+     ```powershell
+     Remove-Item data\live\rig_log.csv -ErrorAction SilentlyContinue
+     ```
+
+### Windows Firewall Step (Allow ESP32 -> Laptop Port 5000)
+
+If the ESP32 connects to Wi-Fi but `POST /ingest` times out, Windows Defender Firewall is blocking incoming TCP traffic on port `5000`. Allow it on your Private/Hotspot network:
+
+```powershell
+# Run PowerShell as Administrator:
+New-NetFirewallRule -DisplayName "ToolWearAI ESP32 Ingest (TCP 5000)" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -Profile Private
+```
+Or via **Windows Defender Firewall -> Advanced settings -> Inbound Rules -> New Rule -> Port -> TCP `5000` -> Allow the connection**.
+
+### Phone-Hotspot Fallback (If Lab/College Wi-Fi Blocks Device-to-Device Traffic)
+
+College/campus Wi-Fi networks often enable client isolation so an ESP32 cannot reach your laptop directly. For a reliable viva demo:
+1. Enable a **2.4 GHz mobile hotspot** on your phone (ESP32 does not support 5 GHz Wi-Fi).
+2. Connect **both** your laptop and the ESP32 (`secrets.h`) to that hotspot.
+3. Run `ipconfig` on the laptop, find the Wireless LAN IPv4 address (for example `192.168.43.10` or `172.20.10.2`), set `#define INGEST_URL "http://<LAPTOP_IP>:5000/ingest"` in `firmware/esp32_rig/secrets.h`, and re-upload the sketch.
+4. Keep the Windows Firewall inbound rule enabled for port `5000`.

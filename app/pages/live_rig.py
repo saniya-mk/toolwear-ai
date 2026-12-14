@@ -24,12 +24,39 @@ REQUIRED_ESP32_COLS = (
     "sound_rms",
     "vib_mag_rms",
 )
+DEFAULT_LIVE_LOG_PATH = REPO_ROOT / "data" / "live" / "rig_log.csv"
+
+
+def split_rig_sessions(df: pd.DataFrame) -> list[pd.DataFrame]:
+    """Split concatenated runs whenever `timestamp_ms` goes backwards (reboot/new run)."""
+    if df.empty:
+        return []
+    if "timestamp_ms" not in df.columns:
+        return [df.reset_index(drop=True)]
+
+    ts = pd.to_numeric(df["timestamp_ms"], errors="coerce")
+    split_points = [0]
+    for idx in range(1, len(ts)):
+        prev_val = ts.iloc[idx - 1]
+        cur_val = ts.iloc[idx]
+        if pd.notna(prev_val) and pd.notna(cur_val) and float(cur_val) < float(prev_val):
+            split_points.append(idx)
+    split_points.append(len(df))
+
+    return [
+        df.iloc[start:end].reset_index(drop=True)
+        for start, end in zip(split_points[:-1], split_points[1:])
+        if end > start
+    ]
 
 
 def _fetch_live_ingest_rows(url: str) -> tuple[pd.DataFrame | None, str]:
     """Fetch latest rows from `firmware/ingest_server.py` and report connection status cleanly."""
+    req_url = url.strip()
+    if "?" not in req_url and req_url.rstrip("/").endswith("/latest"):
+        req_url = f"{req_url}?limit=2000"
     try:
-        with urllib.request.urlopen(url, timeout=1.5) as resp:
+        with urllib.request.urlopen(req_url, timeout=1.5) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         rows = payload.get("rows", payload) if isinstance(payload, dict) else payload
         if isinstance(rows, list):
@@ -82,10 +109,23 @@ def render(bundle_name: str) -> None:
             st.error(f"Could not parse ESP32 CSV `{up.name}`: {exc}")
             return
     else:
-        col_url, col_btn = st.columns([4, 1])
+        col_url, col_ref, col_clr = st.columns([3.4, 0.9, 0.9])
         server_url = col_url.text_input("Ingest Server URL", value="http://127.0.0.1:5000/latest")
-        col_btn.markdown("<div style='height:1.75rem;'></div>", unsafe_allow_html=True)
-        col_btn.button("Refresh Feed")
+        col_ref.markdown("<div style='height:1.75rem;'></div>", unsafe_allow_html=True)
+        col_ref.button("Refresh Feed")
+        col_clr.markdown("<div style='height:1.75rem;'></div>", unsafe_allow_html=True)
+        if col_clr.button("Clear log"):
+            try:
+                DEFAULT_LIVE_LOG_PATH.unlink(missing_ok=True)
+                display_path = (
+                    DEFAULT_LIVE_LOG_PATH.relative_to(REPO_ROOT)
+                    if DEFAULT_LIVE_LOG_PATH.is_relative_to(REPO_ROOT)
+                    else DEFAULT_LIVE_LOG_PATH.name
+                )
+                st.success(f"Cleared `{display_path}`.")
+            except OSError as exc:
+                st.error(f"Could not clear `{DEFAULT_LIVE_LOG_PATH}`: {exc}")
+
         df, feed_state = _fetch_live_ingest_rows(server_url)
         if df is None:
             if feed_state == "empty":
@@ -96,8 +136,8 @@ def render(bundle_name: str) -> None:
             else:
                 st.warning(
                     f"Live ingest server is not running or unreachable at `{server_url}`. "
-                    "Start it with `python firmware/ingest_server.py` (and optionally run "
-                    "`python scripts/simulate_esp32_post.py`), or switch to Simulated Rig Log."
+                    "Start it with `python firmware/ingest_server.py --host 0.0.0.0 --port 5000` "
+                    "(and optionally run `python scripts/simulate_esp32_post.py`), or switch to Simulated Rig Log."
                 )
             return
 
@@ -112,21 +152,54 @@ def render(bundle_name: str) -> None:
     if "vib_mag_rms" not in df.columns:
         df["vib_mag_rms"] = np.sqrt(df["vib_rms_x"] ** 2 + df["vib_rms_y"] ** 2 + df["vib_rms_z"] ** 2)
 
-    base_n = min(10, len(df))
-    baseline_vib = float(df["vib_mag_rms"].iloc[:base_n].median())
+    sessions = split_rig_sessions(df)
+    latest_idx = len(sessions) - 1
+    if len(sessions) > 1:
+        st.info(
+            f"Detected {len(sessions)} separate runs in log (`timestamp_ms` restarted); "
+            "plotting only the latest session by default so lines do not overlap."
+        )
+
+    def _fmt_session(idx: int) -> str:
+        s_df = sessions[idx]
+        t0 = float(s_df["timestamp_ms"].iloc[0]) / 1000.0 if "timestamp_ms" in s_df.columns else 0.0
+        t1 = float(s_df["timestamp_ms"].iloc[-1]) / 1000.0 if "timestamp_ms" in s_df.columns else float(len(s_df) - 1)
+        tag = " (Latest)" if idx == latest_idx else ""
+        return f"Session {idx + 1}{tag} — {len(s_df)} windows ({t0:.2f}s to {t1:.2f}s)"
+
+    selected_session_idx = st.selectbox(
+        "Session",
+        options=list(range(len(sessions))),
+        index=latest_idx,
+        format_func=_fmt_session,
+        key=f"live_rig_session_{len(sessions)}_{len(df)}",
+    )
+    session_df = sessions[int(selected_session_idx)]
+
+    base_n = min(10, len(session_df))
+    baseline_vib = float(session_df["vib_mag_rms"].iloc[:base_n].median())
     default_thresh = round(baseline_vib * 1.25, 3)
 
     c_th, c_rep = st.columns([2, 1])
     vib_thresh = c_th.slider(
         "Vibration Indicator Threshold (g RMS)",
         min_value=0.050,
-        max_value=max(0.500, round(float(df["vib_mag_rms"].max()) * 1.4, 3)),
+        max_value=max(0.500, round(float(session_df["vib_mag_rms"].max()) * 1.4, 3)),
         value=float(max(0.050, default_thresh)),
         step=0.001,
         format="%.3f",
     )
-    replay_n = c_rep.slider("Replay Windows Shown", min_value=min(10, len(df)), max_value=len(df), value=len(df))
-    view_df = df.iloc[:replay_n]
+    if len(session_df) > 1:
+        replay_n = c_rep.slider(
+            "Replay Windows Shown",
+            min_value=1,
+            max_value=len(session_df),
+            value=len(session_df),
+            key=f"live_rig_replay_{selected_session_idx}_{len(session_df)}",
+        )
+    else:
+        replay_n = len(session_df)
+    view_df = session_df.iloc[:replay_n]
 
     latest_vib = float(view_df["vib_mag_rms"].iloc[-1])
     drift_pct = ((latest_vib - baseline_vib) / max(1e-6, baseline_vib)) * 100.0

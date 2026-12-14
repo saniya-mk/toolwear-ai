@@ -196,12 +196,78 @@ def test_firmware_pins_secrets_gitignore_and_honest_docs() -> None:
     assert "acs712" not in ino.lower()
     assert "current_rms" not in ino.lower()
 
+    # Verify both runtimes/files agree on port 5000 and sound_rms 0..1 normalization.
+    secrets_port = secrets_ex.split(":5000/ingest")
+    assert len(secrets_port) == 2
+    assert "default=5000" in (REPO_ROOT / "firmware" / "ingest_server.py").read_text(encoding="utf-8")
+    assert "analogRead(SOUND_ADC_PIN) / ADC_MAX_COUNTS" in ino
+
     doc = (REPO_ROOT / "docs" / "ESP32_RIG.md").read_text(encoding="utf-8")
     for price in ("150", "120", "450", "70", "200", "160", "30", "50", "1,260"):
         assert price in doc
     assert "not compiled or flashed" in doc.lower()
     assert "flyback diode" in doc.lower()
     assert "supervisor" in doc.lower()
+    assert "--host 0.0.0.0 --port 5000" in doc
+    assert "firewall" in doc.lower()
+    assert "hotspot" in doc.lower()
+
+
+def test_live_rig_splits_concatenated_sessions_and_clears_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify backwards timestamp_ms splits sessions cleanly, plots latest by default, and Clear log resets file."""
+    import pandas as pd
+    from app.pages import live_rig
+
+    run1 = generate_simulated_windows(count=8, seed=11, step_ms=250)
+    run2 = generate_simulated_windows(count=12, seed=22, step_ms=250, drift_start=1.15, drift_end=1.60)
+    concat_df = pd.DataFrame(run1 + run2)
+    sessions = live_rig.split_rig_sessions(concat_df)
+    assert len(sessions) == 2
+    assert len(sessions[0]) == 8
+    assert len(sessions[1]) == 12
+    assert sessions[0]["timestamp_ms"].is_monotonic_increasing
+    assert sessions[1]["timestamp_ms"].is_monotonic_increasing
+
+    live_port = _find_free_port()
+    log_path = tmp_path / "live" / "rig_log.csv"
+    flask_app = create_app(log_path=log_path)
+    srv = make_server("127.0.0.1", live_port, flask_app, threaded=True)
+    srv_thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    srv_thread.start()
+    try:
+        for win in run1 + run2:
+            status, _ = post_window(f"http://127.0.0.1:{live_port}/ingest", win)
+            assert status == 201
+
+        monkeypatch.setattr(live_rig, "DEFAULT_LIVE_LOG_PATH", log_path)
+        at = AppTest.from_file(str(REPO_ROOT / "app" / "main.py"), default_timeout=45)
+        at.run()
+        at.sidebar.radio[0].set_value("Live Rig").run(timeout=45)
+        at.radio[0].set_value("Live Ingest Server Feed").run(timeout=45)
+        at.text_input[0].set_value(f"http://127.0.0.1:{live_port}/latest").run(timeout=45)
+        assert not at.exception
+
+        # Should detect 2 sessions and default to Session 2 (Latest, 12 windows).
+        assert any("2 separate runs" in el.value for el in at.info)
+        assert at.selectbox[0].value == 1
+        assert len(at.dataframe[0].value) == 12
+        assert at.dataframe[0].value["timestamp_ms"].is_monotonic_increasing
+
+        # Switching to earlier session 0 displays the 8 rows of Session 1 without overlap.
+        at.selectbox[0].set_value(0).run(timeout=45)
+        assert not at.exception
+        assert len(at.dataframe[0].value) == 8
+
+        # Clicking "Clear log" deletes log_path cleanly and Live Rig switches to empty state.
+        clear_btn = next(b for b in at.button if b.label == "Clear log")
+        clear_btn.click().run(timeout=45)
+        assert not at.exception
+        assert not log_path.exists()
+        assert any("no esp32 windows have been logged yet" in el.value.lower() for el in at.info)
+    finally:
+        srv.shutdown()
 
 
 def _find_free_port() -> int:
